@@ -1,0 +1,40 @@
+name: Import source snapshot
+
+on:
+  push:
+    paths:
+      - '.github/workflows/import-source.yml'
+      - '.import-url.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: github.repository == 'Salarvand-Education/telegram-mcp'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and extract snapshot
+        run: |
+          set -euo pipefail
+          URL="$(tr -d '\r\n' < .import-url.txt)"
+          case "$URL" in https://tmpfiles.org/dl/*) ;; *) echo 'Unexpected URL'; exit 1 ;; esac
+          curl -fsSL --retry 3 --max-time 120 "$URL" -o /tmp/source.tgz
+          mkdir -p /tmp/source
+          tar -xzf /tmp/source.tgz -C /tmp/source
+          test -f /tmp/source/telegram-mcp/pyproject.toml
+          rsync -a --delete --exclude='.git' --exclude='.github' --exclude='.import-url.txt' /tmp/source/telegram-mcp/ ./
+          rm -f .import-url.txt
+          rm -rf .github/workflows/import-source.yml
+          rmdir .github/workflows 2>/dev/null || true
+          rmdir .github 2>/dev/null || true
+      - name: Commit imported files
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then echo 'Nothing to commit'; else git commit -m 'Import telegram-mcp v1.0.0 source'; fi
+          git push
