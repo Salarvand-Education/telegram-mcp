@@ -90,8 +90,9 @@ def register_message_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         "send_message",
         (
             "پیام متنی به یک چت، گروه، کانال یا کاربر می‌فرستد. از reply_to برای ریپلای، "
-            "schedule_date برای ارسال زمان‌بندی‌شده، parse_mode برای HTML/Markdown و silent برای ارسال بی‌صدا استفاده کنید. "
-            "برای دکمه شیشه‌ای از send_buttons استفاده کنید."
+            "schedule_date برای ارسال زمان‌بندی‌شده، parse_mode برای HTML/Markdown، silent برای ارسال بی‌صدا و "
+            "noforwards برای جلوگیری از فوروارد پیام استفاده کنید. برای دکمه شیشه‌ای از send_buttons استفاده کنید. "
+            "برای متن اسپویلر با parse_mode=html از تگ <tg-spoiler> استفاده کنید."
         ),
     )
     async def send_message(
@@ -102,6 +103,7 @@ def register_message_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         schedule_date: ScheduleArg = None,
         silent: SilentArg = False,
         link_preview: Annotated[bool, Field(description="نمایش پیش‌نمایش لینک در پیام.")] = True,
+        noforwards: Annotated[bool, Field(description="جلوگیری از فوروارد شدن پیام توسط دیگران (block forward).")] = False,
     ) -> dict[str, Any]:
         return await messages.send_message(
             chat=chat,
@@ -111,6 +113,7 @@ def register_message_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
             schedule_date=schedule_date,
             silent=silent,
             link_preview=link_preview,
+            noforwards=noforwards,
         )
 
     tools["send_message"] = send_message

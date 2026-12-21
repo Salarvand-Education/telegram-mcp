@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from telethon import functions, types
 
-from ..errors import ValidationError
-from ..serializers import iso, serialize_user
+from ..errors import MediaError, ValidationError
+from ..serializers import iso, serialize_photo, serialize_user
 from .base import BaseService
 from .common import input_user, validate_limit
 
@@ -64,18 +65,115 @@ class AccountExtraService(BaseService):
             if "RPCError" not in [klass.__name__ for klass in type(exc).__mro__]:
                 raise
         user = serialize_user(source, full_user)
+        security: dict[str, Any] | None = None
+        try:
+            password = await client(functions.account.GetPasswordRequest())
+        except Exception as exc:
+            if "RPCError" not in [klass.__name__ for klass in type(exc).__mro__]:
+                raise
+            password = None
+        if password is not None:
+            security = {
+                "two_factor_enabled": bool(getattr(password, "has_password", False)),
+                "hint": getattr(password, "hint", None),
+                "has_recovery": bool(getattr(password, "has_recovery", False)),
+                "has_secure_values": bool(getattr(password, "has_secure_values", False)),
+                "email_unconfirmed_pattern": getattr(password, "email_unconfirmed_pattern", None),
+                "pending_reset_date": iso(getattr(password, "pending_reset_date", None)),
+            }
         return {
             "user": user,
             "account": {
                 "id": user.get("id"),
                 "name": user.get("name"),
+                "first_name": user.get("first_name"),
+                "last_name": user.get("last_name"),
                 "username": user.get("username"),
+                "usernames": user.get("usernames"),
                 "phone": user.get("phone"),
                 "bio": user.get("about"),
                 "is_premium": user.get("is_premium"),
                 "is_verified": user.get("is_verified"),
+                "is_bot": user.get("is_bot"),
+                "has_photo": user.get("has_photo"),
+                "common_chats_count": user.get("common_chats_count"),
+                "phone_calls_available": user.get("phone_calls_available"),
+                "phone_calls_private": user.get("phone_calls_private"),
+                "security": security,
             },
         }
+
+    async def get_2fa_status(self) -> dict[str, Any]:
+        """Read-only cloud password status. Never returns secrets or SRP data."""
+
+        client = await self._client()
+        password = await client(functions.account.GetPasswordRequest())
+        return {
+            "enabled": bool(getattr(password, "has_password", False)),
+            "hint": getattr(password, "hint", None),
+            "has_recovery": bool(getattr(password, "has_recovery", False)),
+            "has_secure_values": bool(getattr(password, "has_secure_values", False)),
+            "email_unconfirmed_pattern": getattr(password, "email_unconfirmed_pattern", None),
+            "pending_reset_date": iso(getattr(password, "pending_reset_date", None)),
+            "read_only": True,
+        }
+
+    async def set_profile_photo(self, *, file_path: str) -> dict[str, Any]:
+        if not isinstance(file_path, str) or not file_path.strip():
+            raise ValidationError("مسیر فایل عکس خالی است.")
+        path = Path(file_path).expanduser().resolve()
+        if not path.exists() or not path.is_file():
+            raise MediaError("فایل عکس پیدا نشد.", hint=f"مسیر بررسی‌شده: {path}")
+        client = await self._client()
+        uploaded = await client.upload_file(str(path))
+        result = await client(
+            functions.photos.UploadProfilePhotoRequest(file=uploaded)
+        )
+        photo = getattr(result, "photo", None)
+        if photo is None:
+            photos = getattr(result, "photos", None) or []
+            photo = photos[0] if photos else None
+        return {
+            "updated": True,
+            "file_name": path.name,
+            "photo": serialize_photo(photo),
+            "result_type": type(result).__name__ if result is not None else None,
+        }
+
+    async def delete_profile_photo(self, *, photo_id: str | int | None = None) -> dict[str, Any]:
+        client = await self._client()
+        me = await client.get_me()
+        if me is None:
+            raise ValidationError("اطلاعات حساب فعلی دریافت نشد.")
+        result = await client(
+            functions.photos.GetUserPhotosRequest(
+                user_id=input_user(me), offset=0, max_id=0, limit=100
+            )
+        )
+        photos = list(getattr(result, "photos", None) or [])
+        selected = None
+        if photo_id is not None:
+            if isinstance(photo_id, bool):
+                raise ValidationError("شناسه عکس پروفایل نامعتبر است.")
+            needle = str(photo_id).strip()
+            selected = next(
+                (item for item in photos if str(getattr(item, "id", "")) == needle), None
+            )
+            if selected is None:
+                raise ValidationError("عکس پروفایل با این شناسه پیدا نشد.")
+        else:
+            selected = photos[0] if photos else None
+        if selected is None:
+            raise MediaError("عکس پروفایل قابل حذفی وجود ندارد.")
+        raw_ref = getattr(selected, "file_reference", b"") or b""
+        input_photo = types.InputPhoto(
+            id=int(getattr(selected, "id")),
+            access_hash=int(getattr(selected, "access_hash", 0) or 0),
+            file_reference=raw_ref,
+        )
+        await client(functions.photos.DeletePhotosRequest(id=[input_photo]))
+        deleted_id = str(getattr(selected, "id"))
+        return {"deleted": True, "photo_id": deleted_id}
 
     async def list_active_sessions(
         self, *, limit: int = 50, offset: int = 0

@@ -8,7 +8,7 @@ from typing import Any
 from telethon import functions, types
 
 from ..errors import MessageNotFoundError, ValidationError
-from ..serializers import serialize_reactions
+from ..serializers import iso, peer_id, serialize_chat, serialize_reactions, serialize_user
 from .base import BaseService
 from .common import (
     parse_schedule,
@@ -211,3 +211,89 @@ class InteractionsService(BaseService):
             "reactions": reactions,
             "count": len(reactions),
         }
+
+    async def get_reaction_users(
+        self,
+        *,
+        chat: str,
+        message_id: int,
+        reaction: str | None = None,
+        limit: int = 100,
+        offset: str | None = None,
+    ) -> dict[str, Any]:
+        message_id = validate_message_ids(message_id)[0]
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValidationError("محدودیت تعداد کاربران ری‌اکشن باید بین 1 تا 100 باشد.")
+        clean_emoji: str | None = None
+        if reaction is not None:
+            if not isinstance(reaction, str):
+                raise ValidationError("ری‌اکشن باید متن ایموجی باشد.")
+            clean_emoji = reaction.strip() or None
+        reaction_obj = (
+            types.ReactionEmoji(emoticon=clean_emoji) if clean_emoji is not None else None
+        )
+        client = await self._client()
+        peer = await resolve_input_peer(client, chat)
+        result = await client(
+            functions.messages.GetMessageReactionsListRequest(
+                peer=peer,
+                id=message_id,
+                reaction=reaction_obj,
+                limit=limit,
+                offset=(offset or None),
+            )
+        )
+        users_by_id: dict[int, Any] = {}
+        for user in getattr(result, "users", None) or []:
+            value = peer_id(user)
+            if value is not None:
+                users_by_id[value] = user
+        chats_by_id: dict[int, Any] = {}
+        for item in getattr(result, "chats", None) or []:
+            value = peer_id(item)
+            if value is not None:
+                chats_by_id[value] = item
+        entries: list[dict[str, Any]] = []
+        for item in getattr(result, "reactions", None) or []:
+            item_peer = getattr(item, "peer_id", None)
+            key = peer_id(item_peer)
+            reaction_value = getattr(item, "reaction", None)
+            emoji = getattr(reaction_value, "emoticon", None)
+            custom_id = getattr(reaction_value, "document_id", None)
+            entry: dict[str, Any] = {
+                "peer_id": key,
+                "date": iso(getattr(item, "date", None)),
+                "reaction": emoji if isinstance(emoji, str) else None,
+                "custom_emoji_id": str(custom_id) if custom_id is not None else None,
+                "big": bool(getattr(item, "big", False)),
+                "unread": bool(getattr(item, "unread", False)),
+                "my": bool(getattr(item, "my", False)),
+            }
+            if key is not None:
+                if key in users_by_id:
+                    entry["user"] = serialize_user(users_by_id[key])
+                elif key in chats_by_id:
+                    entry["chat"] = serialize_chat(chats_by_id[key])
+            entries.append(entry)
+        next_offset = getattr(result, "next_offset", None)
+        return {
+            "chat": chat,
+            "message_id": message_id,
+            "reaction_filter": clean_emoji,
+            "reactions": entries,
+            "count": len(entries),
+            "total": int(getattr(result, "count", len(entries)) or 0),
+            "has_more": next_offset is not None,
+            "next_offset": next_offset,
+        }
+
+    async def remove_reaction(self, *, chat: str, message_id: int) -> dict[str, Any]:
+        message_id = validate_message_ids(message_id)[0]
+        client = await self._client()
+        peer = await resolve_input_peer(client, chat)
+        await client(
+            functions.messages.SendReactionRequest(
+                peer=peer, msg_id=message_id, reaction=[]
+            )
+        )
+        return {"chat": chat, "message_id": message_id, "removed": True}

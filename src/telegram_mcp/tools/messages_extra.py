@@ -46,8 +46,8 @@ def register_message_extra_tools(server: MCPServer, manager: Any) -> dict[str, A
         "search_global_messages",
         (
             "جستجوی سراسری پیام در همه چت‌های حساب تلگرام. خروجی پیام‌ها و اطلاعات صفحه بعد "
-            "(next_offset_rate، next_offset_id، next_offset_peer) را دارد. برای صفحه بعد همان مقادیر را "
-            "به offset_rate، offset_id و offset_peer بدهید و می‌توان با folder_id در یک پوشه جستجو کرد."
+            "(next_offset_rate، next_offset_id، next_offset_peer) را دارد. با media_type نوع رسانه، با min_date/max_date بازه تاریخ، "
+            "با only_my_chats محدود کردن به گفتگوهای خود حساب و با folder_id جستجو در یک پوشه را تنظیم کنید."
         ),
     )
     async def search_global_messages(
@@ -65,6 +65,14 @@ def register_message_extra_tools(server: MCPServer, manager: Any) -> dict[str, A
             int | None,
             Field(ge=0, description="محدود کردن جستجو به یک پوشه سفارشی تلگرام (اختیاری)."),
         ] = None,
+        media_type: Annotated[
+            str,
+            Field(description="نوع رسانه: all، photo، video، document، audio، music، voice، round_voice، gif، link، url، geo، location، pinned یا chat_photos."),
+        ] = "all",
+        only_my_chats: Annotated[
+            bool,
+            Field(description="true یعنی فقط نتایج گفتگوهایی که در حساب شما وجود دارند (چت‌های من)."),
+        ] = False,
     ) -> dict[str, Any]:
         return await service.search_global_messages(
             query=query,
@@ -75,6 +83,8 @@ def register_message_extra_tools(server: MCPServer, manager: Any) -> dict[str, A
             min_date=min_date,
             max_date=max_date,
             folder_id=folder_id,
+            media_type=media_type,
+            only_my_chats=only_my_chats,
         )
 
     tools["search_global_messages"] = search_global_messages

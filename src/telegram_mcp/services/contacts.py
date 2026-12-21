@@ -9,6 +9,7 @@ from telethon import functions, types
 from ..errors import ValidationError
 from ..serializers import iso, peer_id, serialize_chat, serialize_user
 from .base import BaseService
+from .cache import get_cache, is_cache_miss
 from .common import input_user, resolve_entity, validate_limit
 
 
@@ -39,6 +40,11 @@ class ContactsService(BaseService):
         limit = validate_limit(limit, maximum=200)
         offset = _offset(offset)
         needle = (search or "").strip().casefold()
+        cache = get_cache(self._manager)
+        cache_key = ("contacts:list", needle, limit, offset)
+        cached = cache.get(cache_key)
+        if not is_cache_miss(cached):
+            return cached
         client = await self._client()
         result = await client(functions.contacts.GetContactsRequest(hash=0))
         users = list(getattr(result, "users", None) or [])
@@ -61,7 +67,7 @@ class ContactsService(BaseService):
         page = users[offset : offset + limit]
         contacts = [serialize_user(user) for user in page]
         has_more = offset + limit < total
-        return {
+        response = {
             "contacts": contacts,
             "count": len(contacts),
             "total": total,
@@ -69,6 +75,8 @@ class ContactsService(BaseService):
             "has_more": has_more,
             "next_offset": offset + limit if has_more else None,
         }
+        cache.set(cache_key, response)
+        return response
 
     async def add_contact(
         self,
@@ -100,6 +108,7 @@ class ContactsService(BaseService):
             )
             result = await client(request)
             users = list(getattr(result, "users", None) or [])
+            get_cache(self._manager).invalidate("contacts:")
             return {
                 "added": True,
                 "method": "phone",
@@ -126,6 +135,7 @@ class ContactsService(BaseService):
                 add_phone_privacy_exception=bool(add_phone_privacy_exception) or None,
             )
         )
+        get_cache(self._manager).invalidate("contacts:")
         return {
             "added": True,
             "method": "user",
@@ -141,6 +151,7 @@ class ContactsService(BaseService):
         if not (isinstance(entity, types.User) or "User" in type(entity).__name__):
             raise ValidationError("شناسه داده‌شده مربوط به یک کاربر تلگرام نیست.")
         await client(functions.contacts.DeleteContactsRequest(id=[input_user(entity)]))
+        get_cache(self._manager).invalidate("contacts:")
         return {"deleted": True, "user_id": getattr(entity, "id", None), "user": serialize_user(entity)}
 
     async def block_contact(self, *, user: str) -> dict[str, Any]:

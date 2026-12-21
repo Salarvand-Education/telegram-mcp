@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import base64
+import json
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from telethon import functions, types
 
-from ..errors import MessageNotFoundError, ValidationError
-from ..serializers import iso, peer_id, serialize_chat, serialize_message, serialize_user
+from ..errors import MediaError, MessageNotFoundError, ValidationError
+from ..serializers import iso, peer_id, serialize_chat, serialize_media, serialize_message, serialize_user
 from .base import BaseService
 from .common import (
     parse_iso_datetime,
@@ -20,6 +23,37 @@ from .common import (
     validate_message_ids,
 )
 from .messages import _parse_mode
+
+
+MEDIA_FILTERS: dict[str, Any] = {
+    "all": types.InputMessagesFilterEmpty,
+    "photo": types.InputMessagesFilterPhotoVideo,
+    "video": types.InputMessagesFilterVideo,
+    "document": types.InputMessagesFilterDocument,
+    "audio": types.InputMessagesFilterMusic,
+    "music": types.InputMessagesFilterMusic,
+    "voice": types.InputMessagesFilterVoice,
+    "round_voice": types.InputMessagesFilterRoundVoice,
+    "gif": types.InputMessagesFilterGif,
+    "link": types.InputMessagesFilterUrl,
+    "url": types.InputMessagesFilterUrl,
+    "geo": types.InputMessagesFilterGeo,
+    "location": types.InputMessagesFilterGeo,
+    "pinned": types.InputMessagesFilterPinned,
+    "chat_photos": types.InputMessagesFilterChatPhotos,
+}
+
+
+def _media_filter(media_type: str) -> Any:
+    if not isinstance(media_type, str):
+        raise ValidationError("نوع رسانه (media_type) نامعتبر است.")
+    key = media_type.strip().lower()
+    if key not in MEDIA_FILTERS:
+        raise ValidationError(
+            "نوع رسانه (media_type) نامعتبر است.",
+            hint="مقادیر مجاز: " + "، ".join(sorted(MEDIA_FILTERS)),
+        )
+    return MEDIA_FILTERS[key]()
 
 
 def _validate_offset(value: int, *, name: str = "offset") -> int:
@@ -102,11 +136,14 @@ class MessagesExtraService(BaseService):
         min_date: str | None = None,
         max_date: str | None = None,
         folder_id: int | None = None,
+        media_type: str = "all",
+        only_my_chats: bool = False,
     ) -> dict[str, Any]:
         text = (query or "").strip() if isinstance(query, str) else ""
         if not text:
             raise ValidationError("عبارت جستجوی پیام خالی است.")
         limit = validate_limit(limit, maximum=100)
+        filter_obj = _media_filter(media_type)
         if isinstance(offset_rate, bool) or not isinstance(offset_rate, int) or offset_rate < 0:
             raise ValidationError("مقدار offset_rate باید عدد صحیح نامنفی باشد.")
         _validate_offset(offset_id, name="offset_id")
@@ -121,7 +158,7 @@ class MessagesExtraService(BaseService):
         peer = await resolve_input_peer(client, offset_peer) if offset_peer else types.InputPeerEmpty()
         request = functions.messages.SearchGlobalRequest(
             q=text,
-            filter=types.InputMessagesFilterEmpty(),
+            filter=filter_obj,
             min_date=min_dt,
             max_date=max_dt,
             offset_rate=offset_rate,
@@ -135,21 +172,234 @@ class MessagesExtraService(BaseService):
             message
             for message in (getattr(result, "messages", None) or [])
             if type(message).__name__ != "MessageEmpty"
-        ][:limit]
+        ]
+        if only_my_chats:
+            allowed: set[int] = set()
+            async for dialog in client.iter_dialogs():
+                dialog_id = peer_id(getattr(dialog, "entity", None))
+                if dialog_id is not None:
+                    allowed.add(dialog_id)
+            filtered_raw = []
+            for message in raw:
+                message_peer = getattr(message, "peer_id", None)
+                message_id = peer_id(message_peer) if message_peer is not None else None
+                if message_id is None:
+                    message_id = getattr(message, "chat_id", None)
+                if message_id in allowed:
+                    filtered_raw.append(message)
+            raw = filtered_raw
+        all_count = len(raw)
+        page = raw[:limit]
         messages = [
-            serialize_message(message, getattr(message, "chat", None)) for message in raw
+            serialize_message(message, getattr(message, "chat", None)) for message in page
         ]
         next_rate = getattr(result, "next_rate", None)
-        has_more = bool(next_rate) or len(raw) >= limit
+        has_more = bool(next_rate) or all_count >= limit
         return {
             "query": text,
             "messages": messages,
             "count": len(messages),
+            "media_type": media_type.strip().lower(),
+            "only_my_chats": bool(only_my_chats),
             "has_more": has_more,
             "next_offset_rate": next_rate if isinstance(next_rate, int) else None,
             "next_offset_id": messages[-1]["id"] if has_more and messages else None,
             "next_offset_peer": offset_peer,
             "folder_id": folder_id,
+        }
+
+    async def search_chat_messages(
+        self,
+        *,
+        chat: str,
+        query: str | None = None,
+        media_type: str = "all",
+        min_date: str | None = None,
+        max_date: str | None = None,
+        from_user: str | None = None,
+        limit: int = 20,
+        offset_id: int = 0,
+    ) -> dict[str, Any]:
+        limit = validate_limit(limit, maximum=100)
+        _validate_offset(offset_id, name="offset_id")
+        filter_obj = _media_filter(media_type)
+        min_dt = parse_iso_datetime(min_date, field_name="min_date") if min_date else None
+        max_dt = parse_iso_datetime(max_date, field_name="max_date") if max_date else None
+        if min_dt is not None and max_dt is not None and min_dt > max_dt:
+            raise ValidationError("min_date نمی‌تواند بعد از max_date باشد.")
+        client = await self._client()
+        peer = await resolve_input_peer(client, chat)
+        entity = await resolve_entity(client, chat)
+        from_peer = None
+        if from_user:
+            from_peer = await resolve_input_peer(client, from_user)
+        result = await client(
+            functions.messages.SearchRequest(
+                peer=peer,
+                q=(query or "").strip(),
+                filter=filter_obj,
+                min_date=min_dt,
+                max_date=max_dt,
+                offset_id=offset_id,
+                add_offset=0,
+                limit=limit + 1,
+                max_id=0,
+                min_id=0,
+                hash=0,
+                from_id=from_peer,
+            )
+        )
+        raw = [
+            message
+            for message in (getattr(result, "messages", None) or [])
+            if type(message).__name__ != "MessageEmpty"
+        ]
+        has_more = len(raw) > limit
+        page = raw[:limit]
+        serialized = [serialize_message(message, entity) for message in page]
+        return {
+            "chat": chat,
+            "query": (query or "").strip(),
+            "media_type": media_type.strip().lower(),
+            "has_from_user": from_peer is not None,
+            "messages": serialized,
+            "count": len(serialized),
+            "has_more": has_more,
+            "next_offset_id": serialized[-1]["id"] if has_more and serialized else None,
+        }
+
+    async def get_link_preview(self, *, chat: str, message_id: int) -> dict[str, Any]:
+        message_id = validate_message_ids(message_id)[0]
+        client = await self._client()
+        message = await client.get_messages(chat, ids=message_id)
+        if isinstance(message, (list, tuple)):
+            message = message[0] if message else None
+        if message is None:
+            raise MessageNotFoundError(message_id)
+        media = getattr(message, "media", None)
+        data = serialize_media(media)
+        has_preview = bool(data and data.get("type") == "webpage")
+        return {
+            "chat": chat,
+            "message_id": message_id,
+            "has_preview": has_preview,
+            "preview": data if has_preview else None,
+            "message": serialize_message(message) if not has_preview else None,
+        }
+
+    async def translate_message(
+        self, *, chat: str, message_id: int, to_lang: str
+    ) -> dict[str, Any]:
+        message_id = validate_message_ids(message_id)[0]
+        if not isinstance(to_lang, str) or not to_lang.strip():
+            raise ValidationError("زبان مقصد (to_lang) نمی‌تواند خالی باشد.", hint="نمونه: fa، en، ar")
+        target_lang = to_lang.strip()
+        if len(target_lang) > 16:
+            raise ValidationError("کد زبان مقصد بیش از حد طولانی است.")
+        client = await self._client()
+        peer = await resolve_input_peer(client, chat)
+        result = await client(
+            functions.messages.TranslateTextRequest(
+                to_lang=target_lang, peer=peer, id=[message_id]
+            )
+        )
+        pieces = []
+        for item in getattr(result, "result", None) or []:
+            text = getattr(item, "text", None)
+            if isinstance(text, str):
+                pieces.append(text)
+        translated = "\n".join(pieces)
+        return {
+            "chat": chat,
+            "message_id": message_id,
+            "to_lang": target_lang,
+            "translated_text": translated,
+        }
+
+    async def export_chat_history(
+        self,
+        *,
+        chat: str,
+        limit: int = 1000,
+        filename: str | None = None,
+    ) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 5000:
+            raise ValidationError("محدودیت تعداد پیام (limit) باید بین 1 تا 5000 باشد.")
+        download_dir = Path(self._manager.settings.download_dir).expanduser().resolve()
+        export_dir = download_dir / "exports"
+        export_dir.mkdir(parents=True, exist_ok=True)
+        client = await self._client()
+        entity = await resolve_entity(client, chat)
+        exported_at = datetime.now(timezone.utc)
+        if filename is not None:
+            if not isinstance(filename, str) or not filename.strip():
+                raise ValidationError("نام فایل خروجی خالی است.")
+            candidate = filename.strip()
+            if "/" in candidate or "\\" in candidate or candidate in {".", ".."}:
+                raise ValidationError(
+                    "نام فایل نباید شامل مسیر باشد.",
+                    hint="فقط نام فایل را بفرستید؛ نمونه: history.json",
+                )
+            if not candidate.lower().endswith(".json"):
+                candidate += ".json"
+        else:
+            entity_id = getattr(entity, "id", "chat")
+            stamp = exported_at.strftime("%Y%m%d-%H%M%S")
+            candidate = f"export_{entity_id}_{stamp}.json"
+        target = export_dir / candidate
+        if target.resolve().parent != export_dir:
+            raise ValidationError("مسیر فایل باید داخل پوشه exports باشد.")
+
+        collected: list[dict[str, Any]] = []
+        offset_id = 0
+        seen_ids: set[int] = set()
+        batch_size = min(100, limit)
+        while len(collected) < limit:
+            batch_limit = min(batch_size, limit - len(collected))
+            batch = await client.get_messages(chat, limit=batch_limit, offset_id=offset_id)
+            if not batch:
+                break
+            if not isinstance(batch, (list, tuple)):
+                batch = [batch]
+            progressed = False
+            for message in batch:
+                raw_id = getattr(message, "id", None)
+                if isinstance(raw_id, int):
+                    if raw_id in seen_ids:
+                        continue
+                    seen_ids.add(raw_id)
+                if type(message).__name__ == "MessageEmpty":
+                    continue
+                collected.append(serialize_message(message, entity))
+                if isinstance(raw_id, int) and raw_id > 0:
+                    offset_id = raw_id
+                progressed = True
+                if len(collected) >= limit:
+                    break
+            if not progressed or len(batch) < batch_limit:
+                break
+
+        payload = {
+            "chat": serialize_chat(entity),
+            "chat_ref": chat,
+            "exported_at": exported_at.isoformat(),
+            "limit": limit,
+            "count": len(collected),
+            "messages": collected,
+        }
+        try:
+            target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError as exc:
+            raise MediaError("نوشتن فایل خروجی ناموفق بود.") from exc
+        return {
+            "chat": chat,
+            "exported": True,
+            "path": str(target.resolve()),
+            "filename": target.name,
+            "count": len(collected),
+            "limit": limit,
+            "size": target.stat().st_size,
+            "exported_at": exported_at.isoformat(),
         }
 
     async def get_message_read_participants(

@@ -10,6 +10,7 @@ from telethon import functions, types
 from ..errors import ValidationError
 from ..serializers import peer_id, serialize_chat, serialize_dialog
 from .base import BaseService
+from .cache import get_cache, is_cache_miss
 from .common import input_user, resolve_entity, resolve_input_peer, validate_limit
 
 logger = logging.getLogger(__name__)
@@ -40,6 +41,21 @@ class ChatsService(BaseService):
         if folder_id is not None and folder_id < 0:
             raise ValidationError("شناسه پوشه نامعتبر است.")
 
+        cache = get_cache(self._manager)
+        cache_key = (
+            "chats:list",
+            chat_type,
+            archived,
+            bool(pinned_only),
+            bool(unread_only),
+            limit,
+            offset_id,
+            folder_id,
+        )
+        cached = cache.get(cache_key)
+        if not is_cache_miss(cached):
+            return cached
+
         client = await self._client()
         kwargs: dict[str, Any] = {"offset_id": offset_id}
         if folder_id is not None:
@@ -62,12 +78,14 @@ class ChatsService(BaseService):
 
         has_more = len(matched) > limit
         page = matched[:limit]
-        return {
+        result = {
             "chats": page,
             "count": len(page),
             "has_more": has_more,
             "next_offset_id": page[-1]["top_message_id"] if has_more and page else None,
         }
+        cache.set(cache_key, result)
+        return result
 
     async def search_chats(
         self,
@@ -84,6 +102,11 @@ class ChatsService(BaseService):
         if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
             raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         needle = text.casefold()
+        cache = get_cache(self._manager)
+        cache_key = ("chats:search", text, limit, archived, offset)
+        cached = cache.get(cache_key)
+        if not is_cache_miss(cached):
+            return cached
         client = await self._client()
 
         matched: list[dict[str, Any]] = []
@@ -105,13 +128,15 @@ class ChatsService(BaseService):
                     break
         has_more = len(matched) > offset + limit
         found = matched[offset : offset + limit]
-        return {
+        result = {
             "query": text,
             "chats": found,
             "count": len(found),
             "has_more": has_more,
             "next_offset": offset + limit if has_more else None,
         }
+        cache.set(cache_key, result)
+        return result
 
     async def get_chat_info(self, *, chat: str) -> dict[str, Any]:
         client = await self._client()
@@ -140,6 +165,7 @@ class ChatsService(BaseService):
         client = await self._client()
         entity = await resolve_entity(client, chat)
         await client.edit_folder(entity, 1 if archived else 0)
+        get_cache(self._manager).invalidate("chats:")
         return {"chat_id": getattr(entity, "id", None), "archived": archived}
 
     async def pin_chat(self, *, chat: str, pinned: bool = True) -> dict[str, Any]:
@@ -149,6 +175,7 @@ class ChatsService(BaseService):
             peer=types.InputDialogPeer(peer), pinned=pinned
         )
         await client(request)
+        get_cache(self._manager).invalidate("chats:")
         return {"chat_id": peer_id(peer), "pinned": pinned}
 
     async def mark_chat_unread(self, *, chat: str, unread: bool = True) -> dict[str, Any]:
@@ -158,4 +185,5 @@ class ChatsService(BaseService):
             peer=types.InputDialogPeer(peer), unread=unread
         )
         await client(request)
+        get_cache(self._manager).invalidate("chats:")
         return {"chat": chat, "unread": unread}

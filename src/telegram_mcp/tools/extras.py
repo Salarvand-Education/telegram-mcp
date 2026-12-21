@@ -271,6 +271,38 @@ def register_extra_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
 
     @tool(
         server,
+        "get_reaction_users",
+        "فهرست کاربرانی که به یک پیام ری‌اکشن داده‌اند را با کاربر، ایموجی (یا شناسه ایموجی سفارشی)، تاریخ و صفحه‌بندی برمی‌گرداند. با reaction می‌توان только یک ایموجی را فیلتر کرد.",
+    )
+    async def get_reaction_users(
+        chat: ChatArg,
+        message_id: MessageIdArg,
+        reaction: Annotated[str | None, Field(max_length=32, description="فیلتر روی یک ایموجی مشخص؛ نمونه: 👍 (اختیاری).")] = None,
+        limit: LimitArg = 100,
+        offset: Annotated[str | None, Field(description="مقدار next_offset صفحه قبل (اختیاری).")] = None,
+    ) -> dict[str, Any]:
+        return await interactions.get_reaction_users(
+            chat=chat,
+            message_id=message_id,
+            reaction=reaction,
+            limit=limit,
+            offset=offset,
+        )
+
+    tools["get_reaction_users"] = get_reaction_users
+
+    @tool(
+        server,
+        "remove_reaction",
+        "ری‌اکشن حساب شما را از یک پیام برمی‌دارد.",
+    )
+    async def remove_reaction(chat: ChatArg, message_id: MessageIdArg) -> dict[str, Any]:
+        return await interactions.remove_reaction(chat=chat, message_id=message_id)
+
+    tools["remove_reaction"] = remove_reaction
+
+    @tool(
+        server,
         "set_online",
         "وضعیت حساب را آنلاین یا آفلاین می‌کند. online=false یعنی آفلاین (مخفی از دیگران تا پیام بعدی).",
     )

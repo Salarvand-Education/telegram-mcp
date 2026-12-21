@@ -56,6 +56,8 @@ class Settings:
     proxy_password: str | None = None
     proxy_rdns: bool = True
     flood_sleep_threshold: int = 60
+    cache_ttl_seconds: int = 30
+    send_rate_per_second: float = 20.0
 
     @classmethod
     def from_env(cls, *, load_dotenv_file: bool = True) -> "Settings":
@@ -118,6 +120,22 @@ class Settings:
             raise ConfigError("مقدار TELEGRAM_FLOOD_SLEEP_THRESHOLD باید عدد صحیح باشد.") from exc
         if flood_sleep_threshold < 0:
             raise ConfigError("مقدار TELEGRAM_FLOOD_SLEEP_THRESHOLD نمی‌تواند منفی باشد.")
+
+        raw_cache = _env("TELEGRAM_CACHE_TTL_SECONDS") or "30"
+        try:
+            cache_ttl_seconds = int(raw_cache)
+        except ValueError as exc:
+            raise ConfigError("مقدار TELEGRAM_CACHE_TTL_SECONDS باید عدد صحیح باشد.") from exc
+        if not 0 <= cache_ttl_seconds <= 3600:
+            raise ConfigError("مقدار TELEGRAM_CACHE_TTL_SECONDS باید بین 0 تا 3600 باشد.")
+
+        raw_rate = _env("TELEGRAM_SEND_RATE_PER_SECOND") or "20"
+        try:
+            send_rate_per_second = float(raw_rate)
+        except ValueError as exc:
+            raise ConfigError("مقدار TELEGRAM_SEND_RATE_PER_SECOND باید عدد باشد.") from exc
+        if not 0 <= send_rate_per_second <= 1000:
+            raise ConfigError("مقدار TELEGRAM_SEND_RATE_PER_SECOND باید بین 0 تا 1000 باشد.")
 
         proxy_type: str | None = None
         proxy_host: str | None = None
@@ -191,6 +209,8 @@ class Settings:
             proxy_password=proxy_password,
             proxy_rdns=proxy_rdns,
             flood_sleep_threshold=flood_sleep_threshold,
+            cache_ttl_seconds=cache_ttl_seconds,
+            send_rate_per_second=send_rate_per_second,
         )
 
     def secrets(self) -> tuple[str, ...]:

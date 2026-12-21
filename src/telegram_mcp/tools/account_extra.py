@@ -7,7 +7,7 @@ from pydantic import Field
 
 from ..services.account_extra import AccountExtraService
 from ..services.users import UsersService
-from .common import tool
+from .common import FileArg, tool
 
 
 def register_account_extra_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
@@ -78,5 +78,37 @@ def register_account_extra_tools(server: MCPServer, manager: Any) -> dict[str, A
         )
 
     tools["update_profile"] = update_profile
+
+    @tool(
+        server,
+        "set_profile_photo",
+        "عکس پروفایل حساب تلگرام را با یک فایل عکس محلی تغییر می‌دهد. این تغییر روی حساب واقعی اعمال می‌شود.",
+    )
+    async def set_profile_photo(file_path: FileArg) -> dict[str, Any]:
+        return await service.set_profile_photo(file_path=file_path)
+
+    tools["set_profile_photo"] = set_profile_photo
+
+    @tool(
+        server,
+        "delete_profile_photo",
+        "یک عکس پروفایل حساب را حذف می‌کند. بدون photo_id جدیدترین عکس پروفایل حذف می‌شود؛ photo_id را از list_profile_photos بگیرید.",
+    )
+    async def delete_profile_photo(
+        photo_id: Annotated[str | int | None, Field(description="شناسه عکس پروفایل (اختیاری)؛ خالی یعنی جدیدترین عکس.")] = None,
+    ) -> dict[str, Any]:
+        return await service.delete_profile_photo(photo_id=photo_id)
+
+    tools["delete_profile_photo"] = delete_profile_photo
+
+    @tool(
+        server,
+        "get_2fa_status",
+        "وضعیت رمز تایید دو مرحله‌ای (2FA) حساب را فقط به صورت خواندنی برمی‌گرداند: فعال بودن، راهنما (hint)، وجود ایمیل بازیابی و مقدارهای امن. هیچ رمز یا داده محرمانه‌ای برنمی‌گرداند.",
+    )
+    async def get_2fa_status() -> dict[str, Any]:
+        return await service.get_2fa_status()
+
+    tools["get_2fa_status"] = get_2fa_status
 
     return tools

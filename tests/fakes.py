@@ -13,6 +13,9 @@ from typing import Any
 
 from telethon import functions, types, utils
 
+from telegram_mcp.services.cache import TTLCache
+from telegram_mcp.services.rate_limit import SendRateLimiter
+
 
 def now_utc() -> datetime:
     return datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
@@ -278,6 +281,51 @@ class FakeClient:
         self.uploaded_files: list[str] = []
         self.already_participant = False
         self.raise_on_send: BaseException | None = None
+        self.search_public_chats: list[Any] = []
+        self.notify_settings: Any = SimpleNamespace(
+            mute_until=None, silent=False, show_previews=True
+        )
+        self.admin_log_events: list[Any] = []
+        self.admin_log_users: list[Any] = []
+        self.export_chat_invite: Any = types.ChatInviteExported(
+            link="https://t.me/+invite123",
+            admin_id=999,
+            date=now_utc(),
+            permanent=True,
+            usage=0,
+            requested=0,
+        )
+        self.exported_invites: list[Any] = []
+        self.banned_participants: list[Any] = []
+        self.banned_users: list[Any] = []
+        self.profile_photos: list[Any] = []
+        self.password_info: Any = SimpleNamespace(
+            has_password=True,
+            hint="my hint",
+            has_recovery=True,
+            has_secure_values=False,
+            email_unconfirmed_pattern=None,
+            pending_reset_date=None,
+        )
+        self.group_call_ref: Any = None
+        self.group_call_info: Any = None
+        self.group_call_participants: list[Any] = []
+        self.group_call_users: list[Any] = []
+        self.group_call_chats: list[Any] = []
+        self.join_call_updates: list[Any] = []
+        self.bot_info: Any = None
+        self.inline_results: Any = SimpleNamespace(
+            results=[],
+            next_offset=None,
+            query_id=123,
+            cache_time=0,
+            gallery=False,
+            switch_pm=None,
+        )
+        self.reaction_list: Any = SimpleNamespace(
+            count=0, reactions=[], users=[], chats=[], next_offset=None
+        )
+        self.translate_text: str = "متن ترجمه‌شده"
 
     # ------------------------------------------------------------------
     # Connection / entity helpers
@@ -518,6 +566,12 @@ class FakeClient:
                     participants_count=123,
                     linked_chat_id=None,
                     slowmode_seconds=None,
+                    call=self.group_call_ref,
+                    join_request=False,
+                    join_to_send=False,
+                    pinned_msg_id=None,
+                    can_view_participants=True,
+                    has_scheduled=False,
                 )
             )
         if name == "GetFullChatRequest":
@@ -545,6 +599,7 @@ class FakeClient:
                     blocked=False,
                     can_pin_message=True,
                     user=user,
+                    bot_info=self.bot_info,
                 )
             )
         if name in {"ToggleDialogPinRequest", "MarkDialogUnreadRequest"}:
@@ -611,7 +666,10 @@ class FakeClient:
             return SimpleNamespace()
         module = type(request).__module__
         if name == "SearchRequest" and (module.endswith(".contacts") or ".contacts." in module):
-            return SimpleNamespace(users=list(self.search_users_result), chats=[])
+            return SimpleNamespace(
+                users=list(self.search_users_result),
+                chats=list(self.search_public_chats),
+            )
         if name == "SearchRequest":
             messages = (
                 list(self.search_messages_result)
@@ -628,6 +686,9 @@ class FakeClient:
             offset_id = getattr(request, "offset_id", 0) or 0
             if offset_id:
                 messages = [m for m in messages if getattr(m, "id", 0) < offset_id]
+            add_offset = getattr(request, "add_offset", 0) or 0
+            if add_offset:
+                messages = messages[add_offset:]
             if isinstance(limit, int):
                 messages = messages[:limit]
             return SimpleNamespace(messages=messages, chats=[], users=[])
@@ -728,6 +789,80 @@ class FakeClient:
             )
         if name == "GetDialogFiltersRequest":
             return SimpleNamespace(filters=list(self.dialog_filters))
+        if name == "GetNotifySettingsRequest":
+            return self.notify_settings
+        if name == "UpdateNotifySettingsRequest":
+            return True
+        if name == "GetAdminLogRequest":
+            return SimpleNamespace(
+                events=list(self.admin_log_events),
+                users=list(self.admin_log_users),
+                chats=[],
+            )
+        if name == "ExportChatInviteRequest":
+            return self.export_chat_invite
+        if name == "GetExportedChatInvitesRequest":
+            return SimpleNamespace(
+                invites=list(self.exported_invites), count=len(self.exported_invites), users=[]
+            )
+        if name == "EditExportedChatInviteRequest":
+            return SimpleNamespace(invite=self.export_chat_invite)
+        if name == "DeleteExportedChatInviteRequest":
+            return True
+        if name in {"HideChatJoinRequestRequest", "HideAllChatJoinRequestsRequest"}:
+            return SimpleNamespace()
+        if name == "GetParticipantsRequest":
+            offset = getattr(request, "offset", 0) or 0
+            return SimpleNamespace(
+                participants=list(self.banned_participants)[offset:],
+                users=list(self.banned_users),
+                chats=[],
+                count=offset + len(self.banned_participants),
+            )
+        if name in {
+            "EditBannedRequest",
+            "EditPhotoRequest",
+            "EditChatPhotoRequest",
+            "DeletePhotosRequest",
+            "LeaveGroupCallRequest",
+        }:
+            return SimpleNamespace()
+        if name == "GetUserPhotosRequest":
+            photos = list(self.profile_photos)
+            max_id = getattr(request, "max_id", 0) or 0
+            if max_id:
+                photos = [p for p in photos if getattr(p, "id", 0) <= max_id]
+            offset = getattr(request, "offset", 0) or 0
+            if offset:
+                photos = photos[offset:]
+            return SimpleNamespace(photos=photos, users=[])
+        if name == "UploadProfilePhotoRequest":
+            photo = self.profile_photos[0] if self.profile_photos else None
+            return SimpleNamespace(photos=list(self.profile_photos)[:1], photo=photo)
+        if name == "GetPasswordRequest":
+            return self.password_info
+        if name == "GetGroupCallRequest":
+            return SimpleNamespace(call=self.group_call_info or self.group_call_ref)
+        if name == "GetGroupParticipantsRequest":
+            return SimpleNamespace(
+                participants=list(self.group_call_participants),
+                users=list(self.group_call_users),
+                chats=list(self.group_call_chats),
+                count=len(self.group_call_participants),
+                next_offset=None,
+            )
+        if name == "JoinGroupCallRequest":
+            return SimpleNamespace(updates=list(self.join_call_updates))
+        if name == "GetInlineBotResultsRequest":
+            return self.inline_results
+        if name == "GetMessageReactionsListRequest":
+            return self.reaction_list
+        if name == "TranslateTextRequest":
+            return SimpleNamespace(
+                result=[SimpleNamespace(text=self.translate_text, entities=[])]
+            )
+        if name == "EditMessageRequest":
+            return self._new_message("me", getattr(request, "message", "") or "")
         raise AssertionError(f"Unhandled fake request: {name}")
 
 
@@ -737,6 +872,10 @@ class FakeManager:
     def __init__(self, client: FakeClient, settings: Any = None) -> None:
         self.client = client
         self.settings = settings or SimpleNamespace(download_dir=Path("downloads"))
+        self.cache = TTLCache(getattr(self.settings, "cache_ttl_seconds", 30))
+        self.send_rate_limiter = SendRateLimiter(
+            getattr(self.settings, "send_rate_per_second", 20.0)
+        )
         self.status_result: dict[str, Any] = {"authorized": True, "session_exists": True}
         self.login_result: dict[str, Any] = {"authorized": True, "already_authorized": False, "user": {"id": 999}}
         self.logout_result: dict[str, Any] = {"logged_out": True, "was_connected": True}

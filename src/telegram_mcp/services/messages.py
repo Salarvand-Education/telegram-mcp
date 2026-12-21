@@ -11,6 +11,7 @@ from telethon.tl.custom import Button
 from ..errors import MessageNotFoundError, ValidationError
 from ..serializers import iso, serialize_keyboard, serialize_message
 from .base import BaseService
+from .rate_limit import wait_for_send_slot
 from .common import (
     normalize_ref,
     parse_iso_datetime,
@@ -203,6 +204,7 @@ class MessagesService(BaseService):
         schedule_date: str | None = None,
         silent: bool = False,
         link_preview: bool = True,
+        noforwards: bool = False,
         buttons: list[list[dict[str, Any]]] | None = None,
     ) -> dict[str, Any]:
         if not isinstance(text, str) or text == "":
@@ -227,6 +229,9 @@ class MessagesService(BaseService):
             kwargs["schedule"] = schedule
         if keyboard is not None:
             kwargs["buttons"] = keyboard
+        if noforwards:
+            kwargs["noforwards"] = True
+        await wait_for_send_slot(self._manager)
         message = await client.send_message(chat, text, **kwargs)
         return {"message": serialize_message(message), "scheduled": schedule is not None}
 

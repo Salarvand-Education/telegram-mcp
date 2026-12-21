@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import mimetypes
 import os
 import secrets
 from pathlib import Path
@@ -20,6 +21,7 @@ from .common import (
     validate_message_ids,
 )
 from .messages import _parse_mode
+from .rate_limit import wait_for_send_slot
 
 DOWNLOAD_MEDIA_TYPES = {
     "all",
@@ -99,6 +101,7 @@ class MediaService(BaseService):
             kwargs["attributes"] = attributes
 
         client = await self._client()
+        await wait_for_send_slot(self._manager)
         message = await client.send_file(chat, str(path), **kwargs)
         if isinstance(message, (list, tuple)):
             message = message[0] if message else None
@@ -291,6 +294,7 @@ class MediaService(BaseService):
         if schedule is not None:
             kwargs["schedule"] = schedule
         client = await self._client()
+        await wait_for_send_slot(self._manager)
         result = await client.send_file(chat, [str(path) for path in paths], **kwargs)
         messages = list(result) if isinstance(result, (list, tuple)) else ([result] if result is not None else [])
         return {
@@ -349,11 +353,77 @@ class MediaService(BaseService):
             silent=bool(silent) or None,
             schedule_date=schedule,
         )
+        await wait_for_send_slot(self._manager)
         result = await client(request)
         message = await serialize_raw_send(
             client, result, entity, chat_ref=chat, scheduled=schedule is not None
         )
         return {"scheduled": schedule is not None, "message": message}
+
+    async def send_spoiler_media(
+        self,
+        *,
+        chat: str,
+        file_path: str,
+        caption: str | None = None,
+        as_photo: bool = True,
+        spoiler: bool = True,
+        noforwards: bool = False,
+        reply_to: int | None = None,
+        schedule_date: str | None = None,
+        silent: bool = False,
+    ) -> dict[str, Any]:
+        """Send a single photo/document with Telegram's blur (spoiler) flag."""
+
+        path = self._validate_file(file_path)
+        if caption is not None and len(caption) > 1024:
+            raise ValidationError("کپشن رسانه بیشتر از 1024 کاراکتر است.")
+        if reply_to is not None:
+            reply_to = validate_message_ids(reply_to)[0]
+        schedule = parse_schedule(schedule_date)
+        mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        client = await self._client()
+        uploaded = await client.upload_file(str(path))
+        if as_photo and mime_type.startswith("image/") and mime_type != "image/gif":
+            media: Any = types.InputMediaUploadedPhoto(
+                file=uploaded, spoiler=bool(spoiler) or None
+            )
+            media_kind = "photo"
+        else:
+            media = types.InputMediaUploadedDocument(
+                file=uploaded,
+                mime_type=mime_type,
+                attributes=[types.DocumentAttributeFilename(file_name=path.name)],
+                spoiler=bool(spoiler) or None,
+            )
+            media_kind = "document"
+        entity = await resolve_entity(client, chat)
+        peer = await resolve_input_peer(client, chat)
+        request = functions.messages.SendMediaRequest(
+            peer=peer,
+            media=media,
+            message=caption or "",
+            silent=bool(silent) or None,
+            noforwards=bool(noforwards) or None,
+            reply_to=types.InputReplyToMessage(reply_to_msg_id=reply_to)
+            if reply_to is not None
+            else None,
+            schedule_date=schedule,
+            random_id=secrets.randbits(63),
+        )
+        await wait_for_send_slot(self._manager)
+        result = await client(request)
+        message = await serialize_raw_send(
+            client, result, entity, chat_ref=chat, scheduled=schedule is not None
+        )
+        return {
+            "file_name": path.name,
+            "media_kind": media_kind,
+            "spoiler": bool(spoiler),
+            "noforwards": bool(noforwards),
+            "scheduled": schedule is not None,
+            "message": message,
+        }
 
     async def send_location(
         self,

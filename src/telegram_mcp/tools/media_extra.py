@@ -168,4 +168,37 @@ def register_media_extra_tools(server: MCPServer, manager: Any) -> dict[str, Any
 
     tools["send_contact"] = send_contact
 
+    @tool(
+        server,
+        "send_spoiler_media",
+        (
+            "یک عکس یا فایل را با حالت اسپویلر (تار و مخفی تا لمس) ارسال می‌کند. با spoiler=false می‌توان تار بودن را خاموش کرد، "
+            "با noforwards=true از فوروارد شدن جلوگیری کرد و ریپلای، زمان‌بندی و ارسال بی‌صدا را تنظیم کرد. کپشن به صورت متن ساده است."
+        ),
+    )
+    async def send_spoiler_media(
+        chat: ChatArg,
+        file_path: FileArg,
+        caption: CaptionArg = None,
+        as_photo: Annotated[bool, Field(description="true یعنی ارسال به صورت عکس (برای تصاویر)؛ false یعنی فایل سند.")] = True,
+        spoiler: Annotated[bool, Field(description="تار کردن پیش‌نمایش رسانه تا لمس.")] = True,
+        noforwards: Annotated[bool, Field(description="جلوگیری از فوروارد شدن رسانه.")] = False,
+        reply_to: ReplyToArg = None,
+        schedule_date: ScheduleArg = None,
+        silent: SilentArg = False,
+    ) -> dict[str, Any]:
+        return await media.send_spoiler_media(
+            chat=chat,
+            file_path=file_path,
+            caption=caption,
+            as_photo=as_photo,
+            spoiler=spoiler,
+            noforwards=noforwards,
+            reply_to=reply_to,
+            schedule_date=schedule_date,
+            silent=silent,
+        )
+
+    tools["send_spoiler_media"] = send_spoiler_media
+
     return tools

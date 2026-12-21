@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "telegram-mcp"
-version = "1.1.0"
+version = "1.2.0"
 description = "MCP server for a personal Telegram account, built with Telethon and the official MCP Python SDK."
 readme = "README.md"
 requires-python = ">=3.11"

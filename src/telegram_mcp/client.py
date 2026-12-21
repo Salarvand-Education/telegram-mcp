@@ -28,6 +28,8 @@ from .errors import (
 )
 from .logging_utils import register_secrets
 from .serializers import serialize_user
+from .services.cache import TTLCache
+from .services.rate_limit import SendRateLimiter
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +124,10 @@ class TelegramClientManager:
         self._lock = asyncio.Lock()
         self._pending_phone: str | None = None
         self._pending_hash: str | None = None
+        self.cache = TTLCache(getattr(settings, "cache_ttl_seconds", 30))
+        self.send_rate_limiter = SendRateLimiter(
+            getattr(settings, "send_rate_per_second", 20.0)
+        )
         register_secrets(settings.secrets())
 
     # ------------------------------------------------------------------

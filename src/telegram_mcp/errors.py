@@ -373,6 +373,256 @@ _ERROR_MAP: dict[str, tuple[str, str, str | None]] = {
         "ربات تلگرام به‌موقع پاسخ نداد.",
         None,
     ),
+    "UserBlockedError": (
+        "USER_BLOCKED",
+        "کاربر شما را مسدود کرده و ارسال پیام ممکن نیست.",
+        None,
+    ),
+    "YouBlockedUserError": (
+        "YOU_BLOCKED_USER",
+        "شما این کاربر را مسدود کرده‌اید؛ برای تعامل ابتدا آنبلاک کنید.",
+        "از unblock_contact استفاده کنید.",
+    ),
+    "ChatGuestSendForbiddenError": (
+        "GUEST_SEND_FORBIDDEN",
+        "ارسال پیام برای مهمان یا کاربر جدید در این چت مجاز نیست.",
+        None,
+    ),
+    "ChatRestrictedError": (
+        "CHAT_RESTRICTED",
+        "حساب شما در این چت محدود شده است.",
+        None,
+    ),
+    "ChatSendPlainForbiddenError": (
+        "PLAIN_FORBIDDEN",
+        "ارسال پیام متنی در این چت مجاز نیست.",
+        None,
+    ),
+    "ChatSendPhotosForbiddenError": (
+        "PHOTO_FORBIDDEN",
+        "شما اجازه ارسال عکس در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendVideosForbiddenError": (
+        "VIDEO_FORBIDDEN",
+        "شما اجازه ارسال ویدیو در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendVoicesForbiddenError": (
+        "VOICE_FORBIDDEN",
+        "شما اجازه ارسال پیام صوتی در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendAudiosForbiddenError": (
+        "AUDIO_FORBIDDEN",
+        "شما اجازه ارسال فایل صوتی در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendDocsForbiddenError": (
+        "DOCUMENT_FORBIDDEN",
+        "شما اجازه ارسال فایل در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendPollForbiddenError": (
+        "POLL_FORBIDDEN",
+        "شما اجازه ارسال نظرسنجی در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendGameForbiddenError": (
+        "GAME_FORBIDDEN",
+        "شما اجازه ارسال بازی در این چت را ندارید.",
+        None,
+    ),
+    "ChatSendGeoForbiddenError": (
+        "LOCATION_FORBIDDEN",
+        "شما اجازه ارسال موقعیت مکانی در این چت را ندارید.",
+        None,
+    ),
+    "ChatPollClosedError": (
+        "POLL_CLOSED",
+        "این نظرسنجی بسته شده است.",
+        None,
+    ),
+    "MediaCaptionTooLongError": (
+        "CAPTION_TOO_LONG",
+        "کپشن رسانه از حد مجاز تلگرام طولانی‌تر است.",
+        "کپشن را کوتاه‌تر کنید؛ حداکثر 1024 کاراکتر.",
+    ),
+    "PhotoInvalidDimensionsError": (
+        "PHOTO_INVALID",
+        "ابعاد عکس نامعتبر است.",
+        None,
+    ),
+    "PhotoSaveFileInvalidError": (
+        "PHOTO_INVALID",
+        "ذخیره عکس ناموفق بود یا فایل عکس معتبر نیست.",
+        None,
+    ),
+    "PhotoExtInvalidError": (
+        "PHOTO_INVALID",
+        "فرمت یا پسوند عکس پشتیبانی نمی‌شود.",
+        None,
+    ),
+    "FileReferenceExpiredError": (
+        "FILE_REFERENCE_EXPIRED",
+        "اعتبار ارجاع فایل تمام شده است.",
+        "فهرست را دوباره بگیرید و از file_reference تازه استفاده کنید.",
+    ),
+    "FileReferenceInvalidError": (
+        "FILE_REFERENCE_INVALID",
+        "ارجاع فایل نامعتبر است.",
+        "فهرست را دوباره بگیرید و از file_reference تازه استفاده کنید.",
+    ),
+    "ChatAboutTooLongError": (
+        "ABOUT_TOO_LONG",
+        "توضیحات چت از حد مجاز تلگرام طولانی‌تر است.",
+        None,
+    ),
+    "ChatTitleEmptyError": (
+        "TITLE_EMPTY",
+        "عنوان چت نمی‌تواند خالی باشد.",
+        None,
+    ),
+    "ParticipantIdInvalidError": (
+        "PARTICIPANT_INVALID",
+        "شناسه عضو برای این عملیات نامعتبر است.",
+        None,
+    ),
+    "UserAdminInvalidError": (
+        "USER_ADMIN_INVALID",
+        "این کاربر ادمین معتبر این چت نیست.",
+        None,
+    ),
+    "AdminRankInvalidError": (
+        "ADMIN_RANK_INVALID",
+        "عنوان ادمین نامعتبر است.",
+        None,
+    ),
+    "ChatAdminInviteRequiredError": (
+        "INVITE_ADMIN_REQUIRED",
+        "برای دعوت کاربر به این چت باید ادمین باشید.",
+        None,
+    ),
+    "InviteHashTooMuchError": (
+        "INVITE_LIMIT",
+        "تعداد لینک‌های دعوت یا تلاش‌ها از حد مجاز بیشتر است.",
+        None,
+    ),
+    "InviteForbiddenError": (
+        "INVITE_FORBIDDEN",
+        "ساخت لینک دعوت در این چت مجاز نیست.",
+        None,
+    ),
+    "InviteRevokedError": (
+        "INVITE_REVOKED",
+        "این لینک دعوت باطل شده است.",
+        None,
+    ),
+    "ChannelPublicGroupNaError": (
+        "CHAT_NOT_FOUND",
+        "این گروه یا کانال عمومی وجود ندارد یا عمومی نیست.",
+        None,
+    ),
+    "ChannelTooLargeError": (
+        "CHANNEL_TOO_LARGE",
+        "این کانال بیش از حد بزرگ است و این عملیات روی آن ممکن نیست.",
+        None,
+    ),
+    "ChannelsTooMuchError": (
+        "TOO_MANY_CHANNELS",
+        "شما در کانال‌ها یا گروه‌های زیادی عضو هستید.",
+        None,
+    ),
+    "BroadcastForbiddenError": (
+        "BROADCAST_FORBIDDEN",
+        "ارسال پست در کانال پخش برای شما مجاز نیست.",
+        None,
+    ),
+    "BotMethodInvalidError": (
+        "BOT_METHOD_INVALID",
+        "این متد برای ربات‌ها قابل استفاده نیست.",
+        None,
+    ),
+    "BotInlineDisabledError": (
+        "INLINE_DISABLED",
+        "حالت اینلاین این ربات غیرفعال است.",
+        None,
+    ),
+    "BotInlineTimeoutError": (
+        "BOT_TIMEOUT",
+        "ربات در پاسخ به جستجوی اینلاین دیر کرد.",
+        None,
+    ),
+    "BotScoreNotModifiedError": (
+        "BOT_SCORE_NOT_MODIFIED",
+        "امتیاز بازی تغییری نکرده است.",
+        None,
+    ),
+    "GameInvalidError": (
+        "GAME_INVALID",
+        "بازی انتخاب‌شده معتبر نیست.",
+        None,
+    ),
+    "MessagePollClosedError": (
+        "POLL_CLOSED",
+        "این نظرسنجی بسته شده است.",
+        None,
+    ),
+    "UsernamePurchaseAvailableError": (
+        "USERNAME_PURCHASE",
+        "این نام کاربری قابل خرید است، نه ثبت مستقیم.",
+        None,
+    ),
+    "PhonePasswordFloodError": (
+        "PHONE_FLOOD",
+        "تلگرام موقتاً درخواست‌های این شماره را محدود کرده است.",
+        "بعداً دوباره تلاش کنید.",
+    ),
+    "PasswordRecoveryNaError": (
+        "RECOVERY_UNAVAILABLE",
+        "بازیابی رمز 2FA برای این حساب در دسترس نیست.",
+        None,
+    ),
+    "EmailInvalidError": (
+        "EMAIL_INVALID",
+        "ایمیل واردشده نامعتبر است.",
+        None,
+    ),
+    "EmailCodeInvalidError": (
+        "EMAIL_CODE_INVALID",
+        "کد ایمیل اشتباه است.",
+        None,
+    ),
+    "GroupCallInvalidError": (
+        "GROUP_CALL_INVALID",
+        "تماس صوتی گروهی پیدا نشد یا پایان یافته است.",
+        None,
+    ),
+    "GroupCallForbiddenError": (
+        "GROUP_CALL_FORBIDDEN",
+        "شما اجازه دسترسی به این تماس صوتی گروهی را ندارید.",
+        None,
+    ),
+    "GroupCallAlreadyStartedError": (
+        "GROUP_CALL_STARTED",
+        "تماس صوتی گروهی از قبل فعال است.",
+        None,
+    ),
+    "GroupCallNotActiveError": (
+        "GROUP_CALL_INACTIVE",
+        "تماس صوتی گروهی فعال نیست.",
+        None,
+    ),
+    "TakeoutInvalidError": (
+        "EXPORT_INVALID",
+        "درخواست خروجی گرفتن از داده‌ها نامعتبر است.",
+        None,
+    ),
+    "StorageCheckFailedError": (
+        "STORAGE_ERROR",
+        "بررسی فضای ذخیره‌سازی تلگرام ناموفق بود.",
+        None,
+    ),
     "TimeoutError": (
         "TIMEOUT",
         "زمان انتظار برای پاسخ تلگرام تمام شد.",
