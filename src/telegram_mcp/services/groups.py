@@ -355,24 +355,28 @@ class GroupsService(BaseService):
         limit: int = 50,
         search: str | None = None,
         only_admins: bool = False,
+        offset: int = 0,
     ) -> dict[str, Any]:
         limit = validate_limit(limit, maximum=200)
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         search_text = (search or "").strip()
         needle = search_text.casefold()
+        target = offset + limit + 1
         client = await self._client()
         entity = await resolve_entity(client, chat)
         if "User" in type(entity).__name__:
             raise ValidationError("گفتگوی خصوصی عضو ندارد.")
 
         is_channel = isinstance(entity, types.Channel) or "Channel" in type(entity).__name__
-        fetch_limit = min(limit * 3, 500) if (only_admins or not is_channel) else limit
+        fetch_limit = min(target * 3, 1000) if (only_admins or not is_channel) else target
         kwargs: dict[str, Any] = {}
         if search_text:
             kwargs["search"] = search_text
         if is_channel and only_admins:
             kwargs["filter"] = types.ChannelParticipantsAdmins()
 
-        members: list[dict[str, Any]] = []
+        matched: list[dict[str, Any]] = []
         iterator = await client.get_participants(entity, limit=fetch_limit, **kwargs)
         for user in iterator:
             data = serialize_member(user)
@@ -385,21 +389,29 @@ class GroupsService(BaseService):
                 ).casefold()
                 if needle not in haystack:
                     continue
-            members.append(data)
-            if len(members) >= limit:
+            matched.append(data)
+            if len(matched) >= target:
                 break
 
+        has_more = len(matched) > offset + limit
+        members = matched[offset : offset + limit]
         return {
             "chat": chat,
             "members": members,
             "count": len(members),
             "only_admins": bool(only_admins),
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
         }
 
-    async def search_members(self, *, chat: str, query: str, limit: int = 20) -> dict[str, Any]:
+    async def search_members(
+        self, *, chat: str, query: str, limit: int = 20, offset: int = 0
+    ) -> dict[str, Any]:
         if not isinstance(query, str) or not query.strip():
             raise ValidationError("عبارت جستجوی عضو خالی است.")
-        result = await self.list_members(chat=chat, limit=limit, search=query, only_admins=False)
+        result = await self.list_members(
+            chat=chat, limit=limit, search=query, only_admins=False, offset=offset
+        )
         result["query"] = query.strip()
         return result
 

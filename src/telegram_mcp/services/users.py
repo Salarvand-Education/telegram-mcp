@@ -20,18 +20,31 @@ class UsersService(BaseService):
             raise ValidationError("اطلاعات حساب فعلی دریافت نشد.")
         return {"user": serialize_user(me)}
 
-    async def search_users(self, *, query: str, limit: int = 20) -> dict[str, Any]:
+    async def search_users(
+        self, *, query: str, limit: int = 20, offset: int = 0
+    ) -> dict[str, Any]:
         text = (query or "").strip()
         if not text:
             raise ValidationError("عبارت جستجوی کاربر خالی است.")
         limit = validate_limit(limit, maximum=50)
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         client = await self._client()
-        result = await client(functions.contacts.SearchRequest(q=text, limit=limit))
-        users = list(getattr(result, "users", None) or [])[:limit]
+        request_limit = limit if offset == 0 else min(offset + limit + 1, 50)
+        result = await client(functions.contacts.SearchRequest(q=text, limit=request_limit))
+        matched = list(getattr(result, "users", None) or [])
+        if offset == 0:
+            has_more = len(matched) >= limit
+            page = matched[:limit]
+        else:
+            has_more = len(matched) > offset + limit
+            page = matched[offset : offset + limit]
         return {
             "query": text,
-            "users": [serialize_user(user) for user in users],
-            "count": len(users),
+            "users": [serialize_user(user) for user in page],
+            "count": len(page),
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
         }
 
     async def get_user_info(self, *, user: str) -> dict[str, Any]:

@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -48,6 +49,13 @@ class Settings:
     http_host: str = "127.0.0.1"
     http_port: int = 8765
     http_path: str = "/mcp"
+    proxy_type: str | None = None
+    proxy_host: str | None = None
+    proxy_port: int | None = None
+    proxy_username: str | None = None
+    proxy_password: str | None = None
+    proxy_rdns: bool = True
+    flood_sleep_threshold: int = 60
 
     @classmethod
     def from_env(cls, *, load_dotenv_file: bool = True) -> "Settings":
@@ -103,6 +111,66 @@ class Settings:
         if not http_path.startswith("/"):
             http_path = "/" + http_path
 
+        raw_flood = _env("TELEGRAM_FLOOD_SLEEP_THRESHOLD") or "60"
+        try:
+            flood_sleep_threshold = int(raw_flood)
+        except ValueError as exc:
+            raise ConfigError("مقدار TELEGRAM_FLOOD_SLEEP_THRESHOLD باید عدد صحیح باشد.") from exc
+        if flood_sleep_threshold < 0:
+            raise ConfigError("مقدار TELEGRAM_FLOOD_SLEEP_THRESHOLD نمی‌تواند منفی باشد.")
+
+        proxy_type: str | None = None
+        proxy_host: str | None = None
+        proxy_port: int | None = None
+        proxy_username: str | None = None
+        proxy_password: str | None = None
+        proxy_rdns = (_env("TELEGRAM_PROXY_RDNS") or "true").lower() not in {"0", "false", "no", "off"}
+
+        proxy_url = _env("TELEGRAM_PROXY_URL")
+        if proxy_url:
+            parsed = urlparse(proxy_url)
+            scheme = (parsed.scheme or "").lower()
+            if scheme not in {"socks5", "socks5h"}:
+                raise ConfigError(
+                    "پروتکل TELEGRAM_PROXY_URL پشتیبانی نمی‌شود.",
+                    hint="فقط پروکسی SOCKS5 مجاز است؛ نمونه: socks5://user:pass@127.0.0.1:1080",
+                )
+            proxy_type = "socks5"
+            proxy_host = parsed.hostname
+            try:
+                proxy_port = parsed.port
+            except ValueError as exc:
+                raise ConfigError("پورت پروکسی در TELEGRAM_PROXY_URL نامعتبر است.") from exc
+            proxy_username = unquote(parsed.username) if parsed.username else None
+            proxy_password = unquote(parsed.password) if parsed.password else None
+        else:
+            proxy_host = _env("TELEGRAM_PROXY_HOST")
+            if proxy_host:
+                proxy_type = (_env("TELEGRAM_PROXY_TYPE") or "socks5").lower()
+                if proxy_type not in {"socks5", "socks5h"}:
+                    raise ConfigError(
+                        "نوع پروکسی پشتیبانی نمی‌شود.",
+                        hint="TELEGRAM_PROXY_TYPE فقط می‌تواند socks5 باشد.",
+                    )
+                proxy_type = "socks5"
+                raw_proxy_port = _env("TELEGRAM_PROXY_PORT")
+                if not raw_proxy_port:
+                    raise ConfigError("متغیر TELEGRAM_PROXY_PORT برای پروکسی لازم است.")
+                try:
+                    proxy_port = int(raw_proxy_port)
+                except ValueError as exc:
+                    raise ConfigError("مقدار TELEGRAM_PROXY_PORT باید عدد باشد.") from exc
+                proxy_username = _env("TELEGRAM_PROXY_USERNAME")
+                proxy_password = _env("TELEGRAM_PROXY_PASSWORD")
+
+        if proxy_host:
+            if proxy_port is None:
+                raise ConfigError("پورت پروکسی لازم است.", hint="نمونه: TELEGRAM_PROXY_PORT=1080")
+            if not 1 <= proxy_port <= 65535:
+                raise ConfigError("پورت پروکسی باید بین 1 تا 65535 باشد.")
+            if not proxy_type:
+                proxy_type = "socks5"
+
         return cls(
             api_id=api_id,
             api_hash=api_hash,
@@ -116,10 +184,17 @@ class Settings:
             http_host=_env("TELEGRAM_HTTP_HOST") or "127.0.0.1",
             http_port=http_port,
             http_path=http_path,
+            proxy_type=proxy_type,
+            proxy_host=proxy_host,
+            proxy_port=proxy_port,
+            proxy_username=proxy_username,
+            proxy_password=proxy_password,
+            proxy_rdns=proxy_rdns,
+            flood_sleep_threshold=flood_sleep_threshold,
         )
 
     def secrets(self) -> tuple[str, ...]:
         """Return values that must never appear in logs."""
 
-        values = [self.api_hash, self.phone, self.password]
+        values = [self.api_hash, self.phone, self.password, self.proxy_password]
         return tuple(value for value in values if value)

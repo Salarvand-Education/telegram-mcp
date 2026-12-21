@@ -181,9 +181,10 @@ def register_group_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         limit: Limit200Arg = 50,
         search: Annotated[str | None, Field(description="بخشی از نام یا نام کاربری عضو (اختیاری).")] = None,
         only_admins: Annotated[bool, Field(description="true یعنی فقط ادمین‌ها و سازنده.")] = False,
+        offset: Annotated[int, Field(ge=0, description="تعداد اعضای صفحه قبل؛ برای صفحه بعد از next_offset استفاده کنید.")] = 0,
     ) -> dict[str, Any]:
         return await groups.list_members(
-            chat=chat, limit=limit, search=search, only_admins=only_admins
+            chat=chat, limit=limit, search=search, only_admins=only_admins, offset=offset
         )
 
     tools["list_members"] = list_members

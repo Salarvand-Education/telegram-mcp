@@ -66,6 +66,24 @@ def session_file_for(path: Path) -> Path:
     return path if text.endswith(".session") else Path(text + ".session")
 
 
+def proxy_config(settings: Settings) -> dict[str, Any] | None:
+    """Build the Telethon proxy dictionary for a configured SOCKS5 proxy."""
+
+    if not settings.proxy_host or not settings.proxy_port:
+        return None
+    config: dict[str, Any] = {
+        "proxy_type": "socks5",
+        "addr": settings.proxy_host,
+        "port": settings.proxy_port,
+        "rdns": bool(settings.proxy_rdns),
+    }
+    if settings.proxy_username:
+        config["username"] = settings.proxy_username
+    if settings.proxy_password:
+        config["password"] = settings.proxy_password
+    return config
+
+
 def build_telegram_client(settings: Settings, session_file: Path) -> TelegramClient:
     """Create the Telethon client without connecting."""
 
@@ -73,6 +91,8 @@ def build_telegram_client(settings: Settings, session_file: Path) -> TelegramCli
         str(session_file),
         settings.api_id,
         settings.api_hash,
+        proxy=proxy_config(settings),
+        flood_sleep_threshold=settings.flood_sleep_threshold,
         device_model="Telegram MCP",
         system_version="1.0",
         app_version=__version__,

@@ -255,6 +255,27 @@ class FakeClient:
         self.available_reactions: list[Any] = []
         self.search_users_result: list[types.User] = []
         self.join_result_chat: Any = None
+        self.read_participants: list[Any] = []
+        self.search_messages_result: list[Any] | None = None
+        self.global_messages_result: list[Any] = []
+        self.global_next_rate: int | None = None
+        self.drafts: list[Any] = []
+        self.scheduled_messages: list[Any] = []
+        self.forum_topics: list[Any] = []
+        self.forum_topic_messages: list[Any] = []
+        self.peer_stories: list[Any] = []
+        self.user_stories: list[Any] = []
+        self.stories_by_id: list[Any] = []
+        self.contacts_users: list[Any] = []
+        self.import_contacts_users: list[Any] = []
+        self.blocked_peers: list[Any] = []
+        self.blocked_users: list[Any] = []
+        self.located_peers: list[Any] = []
+        self.located_users: list[Any] = []
+        self.authorizations: list[Any] = []
+        self.dialog_filters: list[Any] = []
+        self.callback_answer: Any = None
+        self.uploaded_files: list[str] = []
         self.already_participant = False
         self.raise_on_send: BaseException | None = None
 
@@ -286,6 +307,18 @@ class FakeClient:
     def _lookup(self, ref: Any) -> Any:
         if ref == "me" or ref == "self":
             return self.me
+        if hasattr(ref, "user_id"):
+            entity = self.entities.get(ref.user_id)
+            if entity is not None:
+                return entity
+        if hasattr(ref, "channel_id"):
+            entity = self.entities.get(ref.channel_id)
+            if entity is not None:
+                return entity
+        if hasattr(ref, "chat_id"):
+            entity = self.entities.get(ref.chat_id)
+            if entity is not None:
+                return entity
         if ref in self.entities:
             return self.entities[ref]
         if isinstance(ref, str):
@@ -413,9 +446,33 @@ class FakeClient:
         self.calls.append(("send_read_acknowledge", (entity,), dict(kwargs)))
         return True
 
-    async def send_file(self, entity: Any, file: Any, **kwargs: Any) -> FakeMessage:
+    async def send_file(self, entity: Any, file: Any, **kwargs: Any) -> Any:
         self.calls.append(("send_file", (entity, file), dict(kwargs)))
-        return self._new_message(entity, kwargs.get("caption") or "")
+        caption = kwargs.get("caption")
+        if isinstance(file, (list, tuple)):
+            captions = caption if isinstance(caption, list) else [caption] * len(file)
+            return [
+                self._new_message(entity, item or "")
+                for item in captions
+            ]
+        if isinstance(caption, list):
+            caption = caption[0] if caption else ""
+        return self._new_message(entity, caption or "")
+
+    async def upload_file(self, file: Any, **kwargs: Any) -> Any:
+        self.calls.append(("upload_file", (file,), dict(kwargs)))
+        path = Path(str(file))
+        self.uploaded_files.append(str(path))
+        return types.InputFile(
+            id=abs(hash(str(path))) % 1_000_000_000,
+            parts=1,
+            name=path.name,
+            md5_checksum="0" * 32,
+        )
+
+    async def get_drafts(self, entity: Any = None) -> list[Any]:
+        self.calls.append(("get_drafts", (entity,), {}))
+        return list(self.drafts)
 
     async def download_media(self, message: Any, file: Any = None, **kwargs: Any) -> str:
         self.calls.append(("download_media", (message, file), dict(kwargs)))
@@ -552,8 +609,125 @@ class FakeClient:
             "EditPeerFoldersRequest",
         }:
             return SimpleNamespace()
-        if name == "SearchRequest":
+        module = type(request).__module__
+        if name == "SearchRequest" and (module.endswith(".contacts") or ".contacts." in module):
             return SimpleNamespace(users=list(self.search_users_result), chats=[])
+        if name == "SearchRequest":
+            messages = (
+                list(self.search_messages_result)
+                if self.search_messages_result is not None
+                else [
+                    message
+                    for items in self.messages_by_chat.values()
+                    for message in items
+                    if isinstance(getattr(request, "filter", None), types.InputMessagesFilterPinned)
+                    and getattr(message, "pinned", False)
+                ]
+            )
+            limit = getattr(request, "limit", None)
+            offset_id = getattr(request, "offset_id", 0) or 0
+            if offset_id:
+                messages = [m for m in messages if getattr(m, "id", 0) < offset_id]
+            if isinstance(limit, int):
+                messages = messages[:limit]
+            return SimpleNamespace(messages=messages, chats=[], users=[])
+        if name == "GetMessageReadParticipantsRequest":
+            return list(self.read_participants)
+        if name == "SearchGlobalRequest":
+            return SimpleNamespace(
+                messages=list(self.global_messages_result),
+                chats=[],
+                users=[],
+                next_rate=self.global_next_rate,
+            )
+        if name in {"SaveDraftRequest", "ClearAllDraftsRequest", "ResetAuthorizationRequest"}:
+            return True
+        if name == "GetScheduledHistoryRequest":
+            return SimpleNamespace(messages=list(self.scheduled_messages), chats=[], users=[])
+        if name in {"DeleteScheduledMessagesRequest", "SendScheduledMessagesRequest"}:
+            return SimpleNamespace(updates=[], users=[], chats=[], date=now_utc(), seq=0)
+        if name == "GetBotCallbackAnswerRequest":
+            if self.callback_answer is not None:
+                return self.callback_answer
+            return SimpleNamespace(message="Done", url=None, alert=False, cache_time=0)
+        if name == "GetForumTopicsRequest":
+            return SimpleNamespace(
+                topics=list(self.forum_topics),
+                messages=list(self.forum_topic_messages),
+                count=len(self.forum_topics),
+            )
+        if name == "GetForumTopicsByIDRequest":
+            requested = set(getattr(request, "topics", []) or [])
+            return SimpleNamespace(
+                topics=[t for t in self.forum_topics if getattr(t, "id", None) in requested],
+                messages=list(self.forum_topic_messages),
+            )
+        if name == "CreateForumTopicRequest":
+            topic_id = 55
+            message = FakeMessage(
+                topic_id,
+                text="",
+                sender=self.me,
+                out=True,
+            )
+            message.action = types.MessageActionTopicCreate(
+                title=request.title,
+                icon_color=request.icon_color or 0,
+                icon_emoji_id=request.icon_emoji_id,
+            )
+            return types.Updates(
+                updates=[SimpleNamespace(message=message)],
+                users=[],
+                chats=[],
+                date=now_utc(),
+                seq=0,
+            )
+        if name == "EditForumTopicRequest":
+            return SimpleNamespace(updates=[], users=[], chats=[], date=now_utc(), seq=0)
+        if name == "GetAllStoriesRequest":
+            return SimpleNamespace(peer_stories=list(self.peer_stories))
+        if name == "GetPeerStoriesRequest":
+            return SimpleNamespace(stories=list(self.user_stories), max_read_id=None)
+        if name == "GetStoriesByIDRequest":
+            return SimpleNamespace(stories=list(self.stories_by_id))
+        if name == "ReadStoriesRequest":
+            return SimpleNamespace(max_read_id=request.max_id)
+        if name == "TogglePeerStoriesHiddenRequest":
+            return True
+        if name == "SendStoryRequest":
+            return SimpleNamespace(updates=[])
+        if name == "GetContactsRequest":
+            return SimpleNamespace(users=list(self.contacts_users), contacts=[])
+        if name == "ImportContactsRequest":
+            return SimpleNamespace(users=list(self.import_contacts_users), imported=[])
+        if name in {"AddContactRequest", "DeleteContactsRequest", "BlockRequest", "UnblockRequest"}:
+            return SimpleNamespace()
+        if name == "GetBlockedRequest":
+            return SimpleNamespace(
+                blocked=list(self.blocked_peers),
+                users=list(self.blocked_users),
+                chats=[],
+            )
+        if name == "GetLocatedRequest":
+            return SimpleNamespace(
+                updates=[SimpleNamespace(peers=list(self.located_peers))],
+                users=list(self.located_users),
+                chats=[],
+            )
+        if name == "GetAuthorizationsRequest":
+            return SimpleNamespace(authorizations=list(self.authorizations))
+        if name == "UpdateProfileRequest":
+            return types.User(
+                id=self.me.id,
+                is_self=True,
+                first_name=request.first_name if request.first_name is not None else self.me.first_name,
+                last_name=request.last_name if request.last_name is not None else self.me.last_name,
+                username=self.me.username,
+                phone=self.me.phone,
+                access_hash=self.me.access_hash,
+            )
+        if name == "GetDialogFiltersRequest":
+            return SimpleNamespace(filters=list(self.dialog_filters))
         raise AssertionError(f"Unhandled fake request: {name}")
 
 

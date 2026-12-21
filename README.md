@@ -2,7 +2,7 @@
 
 سرور MCP تلگرام برای **حساب شخصی** (نه فقط ربات)، ساخته‌شده با [Telethon](https://docs.telethon.dev/) و SDK رسمی پایتون MCP (`mcp`).
 
-این سرور به عنوان یک MCP server روی **stdio** (پیش‌فرض) یا **Streamable HTTP** (اختیاری) اجرا می‌شود و ۵۸ ابزار برای خواندن و مدیریت چت‌ها، پیام‌ها، فایل‌ها، گروه‌ها، کانال‌ها، استیکرها، نظرسنجی‌ها، ری‌اکشن‌ها و وضعیت آنلاین در اختیار ایجنت می‌گذارد.
+این سرور به عنوان یک MCP server روی **stdio** (پیش‌فرض) یا **Streamable HTTP** (اختیاری) اجرا می‌شود و ۱۰۴ ابزار برای خواندن و مدیریت چت‌ها، پیام‌ها، فایل‌ها، گروه‌ها، کانال‌ها، تاپیک‌ها، استوری‌ها، مخاطبین، پوشه‌ها، نشست‌های امنیتی، استیکرها، نظرسنجی‌ها، ری‌اکشن‌ها و وضعیت آنلاین در اختیار ایجنت می‌گذارد.
 
 > ⚠️ این ابزار با حساب واقعی شما کار می‌کند. ارسال پیام، حذف پیام، خروج از گروه و خروج از حساب، اقدام‌های واقعی هستند. نشست تلگرام و فایل `.env` را مثل رمز عبور محافظت کنید و هرگز آن‌ها را commit نکنید.
 
@@ -18,7 +18,7 @@
 - [لاگین اولیه](#لاگین-اولیه)
 - [اجرا و اتصال به کلاینت‌ها](#اجرا-و-اتصال-به-کلاینتها)
 - [قرارداد خروجی و نکات پارامترها](#قرارداد-خروجی-و-نکات-پارامترها)
-- [مثال هر ۵۸ ابزار](#مثال-هر-۵۸-ابزار)
+- [مثال هر ۱۰۴ ابزار](#مثال-هر-۱۰۴-ابزار)
 - [ساختار پروژه](#ساختار-پروژه)
 - [تست‌ها](#تستها)
 - [امنیت](#امنیت)
@@ -30,9 +30,15 @@
 
 - **اتصال با حساب کاربر:** `api_id` و `api_hash` از محیط، نشست ذخیره‌شده تا فقط بار اول لاگین لازم باشد، کد تایید در ترمینال یا فایل، پشتیبانی از رمز تایید دو مرحله‌ای (2FA).
 - **چت‌ها:** لیست خصوصی/گروه/سوپرگروه/کانال، آرشیو، پین‌شده، خوانده‌نشده، پوشه، جستجوی چت، جستجوی کاربر، اطلاعات کامل چت.
-- **پیام‌ها:** خواندن با صفحه‌بندی، فیلتر تاریخ، فرستنده، جستجو، ریپلای، فوروارد، وضعیت خوانده‌شدن، تاریخ خوانده‌شدن پیام خروجی.
-- **ارسال:** متن، ریپلای، فوروارد، ویرایش، حذف، پین، تیک خواندن، ارسال زمان‌بندی‌شده، دکمه شیشه‌ای.
-- **رسانه:** ارسال فایل، عکس، ویس و ویدیو با کپشن، دانلود رسانه پیام در پوشه امن.
+- **پیام‌ها:** خواندن با صفحه‌بندی، فیلتر تاریخ، فرستنده، جستجو، ریپلای، فوروارد، وضعیت خوانده‌شدن، تاریخ خوانده‌شدن پیام خروجی، پیام‌های سنجاق‌شده، جستجوی سراسری، کپی پیام، فوروارد گروهی از چند چت، لینک پیام، لیست کاربرانی که پیام را دیده‌اند، مدیریت درفت‌ها و پیام‌های زمان‌بندی‌شده.
+- **ارسال:** متن، ریپلای، فوروارد، ویرایش، حذف، پین، تیک خواندن، ارسال زمان‌بندی‌شده (با تغییر زمان یا حذف پیام زمان‌بندی‌شده)، دکمه شیشه‌ای، کلیک روی دکمه شیشه‌ای پیام‌ها (callback).
+- **رسانه:** ارسال فایل، عکس، ویس، ویدیو، آهنگ با metadata، آلبوم ۲ تا ۱۰ عکسه، گیف محلی، استیکر، لوکیشن و کارت مخاطب با کپشن و ریپلای، دانلود رسانه با انتخاب نوع.
+- **تاپیک‌ها و انجمن‌ها:** لیست تاپیک‌های سوپرگروه، ساخت و ویرایش تاپیک (عنوان، آیکون، بستن، مخفی‌کردن) و ارسال پیام در تاپیک.
+- **استوری‌ها و نزدیک‌ها:** خواندن استوری مخاطبین و یک کاربر، خوانده‌شده کردن، مخفی‌کردن، دانلود استوری، پست کردن استوری جدید و لیست کاربران نزدیک آنلاین.
+- **مخاطبین:** لیست و جستجوی مخاطبین، افزودن با شناسه یا شماره تلفن، حذف، بلاک و آنبلاک، لیست بلاک‌شده‌ها و لیست حساب‌های حذف‌شده موجود در گفتگوها.
+- **حساب و امنیت:** اطلاعات کامل حساب، لیست نشست‌های فعال، خروج از یک نشست یا همه نشست‌های دیگر، تغییر نام و بیوگرافی، پست کردن استوری.
+- **پوشه‌ها:** لیست پوشه‌های چت، لیست گفتگوهای پوشه، آخرین پیام‌های پوشه، خارج کردن خوانای چت از آرشیو (`unarchive_chat`).
+- **پایداری:** پشتیبانی از پروکسی SOCKS5، انتظار خودکار Telethon برای FloodWait (قابل تنظیم با `TELEGRAM_FLOOD_SLEEP_THRESHOLD`)، پیام فارسی برای خطاهای FloodWait و صفحه‌بندی یکدست (`has_more` و `next_offset`/`next_offset_id`) در ابزارهای لیستی.
 - **گروه و کانال:** ساخت گروه/کانال/سوپرگروه، افزودن و حذف عضو، ادمین و عادی‌کردن، لیست و جستجوی اعضا، ترک کردن، جوین با لینک دعوت یا لینک عمومی.
 - **کاربران:** جستجوی سراسری، اطلاعات کامل کاربر (بیوگرافی، وضعیت آنلاین، چت‌های مشترک).
 - **Saved Messages:** ارسال یادداشت، خواندن، بوکمارک‌کردن پیام‌ها.
@@ -49,7 +55,7 @@
 - Python **3.11** یا بالاتر (توسعه و تست با Python 3.12 انجام شده است).
 - یک حساب شخصی تلگرام.
 - دسترسی به `my.telegram.org` برای گرفتن `api_id` و `api_hash`.
-- `mcp>=2.4,<3` و `telethon>=1.46,<2` (با `pip install` نصب می‌شوند).
+- `mcp>=2.4,<3`، `telethon>=1.46,<2` و `python-socks` (برای پروکسی SOCKS5)؛ همه با `pip install` نصب می‌شوند.
 
 ---
 
@@ -107,12 +113,19 @@ telegram-mcp --help
 | `TELEGRAM_CODE_FILE` | خیر | `.telegram_code` | فایلی که کد تایید از آن خوانده می‌شود (برای لاگین بدون ترمینال) |
 | `TELEGRAM_PASSWORD_FILE` | خیر | `.telegram_password` | فایل رمز 2FA |
 | `TELEGRAM_PASSWORD` | خیر | — | رمز 2FA در محیط (فایل امن‌تر است) |
-| `TELEGRAM_DOWNLOAD_DIR` | خیر | `downloads` | پوشه مقصد `download_media` |
+| `TELEGRAM_DOWNLOAD_DIR` | خیر | `downloads` | پوشه مقصد `download_media` و `download_story` |
 | `TELEGRAM_LOG_LEVEL` | خیر | `INFO` | `DEBUG`، `INFO`، `WARNING`، `ERROR` |
 | `TELEGRAM_HTTP_HOST` | خیر | `127.0.0.1` | آدرس گوش‌دادن HTTP |
 | `TELEGRAM_HTTP_PORT` | خیر | `8765` | پورت HTTP |
 | `TELEGRAM_HTTP_PATH` | خیر | `/mcp` | مسیر endpoint در HTTP |
 | `TELEGRAM_TRANSPORT` | خیر | `stdio` | انتقال پیش‌فرض در `serve` |
+| `TELEGRAM_PROXY_URL` | خیر | — | آدرس کامل پروکسی SOCKS5؛ نمونه: `socks5://user:pass@127.0.0.1:1080` |
+| `TELEGRAM_PROXY_HOST` | خیر | — | آدرس پروکسی SOCKS5 (جایگزین `TELEGRAM_PROXY_URL`) |
+| `TELEGRAM_PROXY_PORT` | خیر | — | پورت پروکسی (اگر `TELEGRAM_PROXY_HOST` بدهید لازم است) |
+| `TELEGRAM_PROXY_TYPE` | خیر | `socks5` | فقط `socks5` پشتیبانی می‌شود |
+| `TELEGRAM_PROXY_USERNAME` / `TELEGRAM_PROXY_PASSWORD` | خیر | — | احراز هویت پروکسی در صورت نیاز |
+| `TELEGRAM_PROXY_RDNS` | خیر | `true` | حل DNS از طریق پروکسی |
+| `TELEGRAM_FLOOD_SLEEP_THRESHOLD` | خیر | `60` | Telethon برای FloodWait تا این تعداد ثانیه خودکار صبر می‌کند؛ `0` یعنی فوراً خطای `FLOOD_WAIT` برگردد |
 
 فایل `.env`، همه فایل‌های `*.session`، `.telegram_code` و `.telegram_password` در `.gitignore` هستند.
 
@@ -290,7 +303,7 @@ telegram-mcp serve --transport streamable-http --host 127.0.0.1 --port 8765 --pa
 
 ---
 
-## مثال هر ۵۸ ابزار
+## مثال هر ۱۰۴ ابزار
 
 پارامترهای اختیاری که در مثال نیامده‌اند، مقدار پیش‌فرض دارند. همه مثال‌ها را می‌توان به عنوان `arguments` در `tools/call` فرستاد.
 
@@ -387,6 +400,89 @@ telegram-mcp serve --transport streamable-http --host 127.0.0.1 --port 8765 --pa
 | `set_online` | آنلاین یا آفلاین کردن حساب | `{"online": true}` |
 | `send_typing` | نمایش «در حال تایپ» یا اکشن دیگر | `{"chat": "@username", "action": "typing"}` |
 
+### پیام‌های کامل‌تر و کالبک (۱۴ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `get_pinned_messages` | لیست پیام‌های سنجاق‌شده چت | `{"chat": "@username", "limit": 20, "offset_id": 0}` |
+| `search_global_messages` | جستجوی سراسری پیام در همه چت‌ها | `{"query": "قرار", "limit": 20, "offset_rate": 0, "offset_id": 0}` |
+| `get_message_read_participants` | کاربرانی که پیام را دیده‌اند | `{"chat": "@channel", "message_id": 42, "limit": 50, "offset": 0}` |
+| `get_message_link` | ساخت لینک پیام | `{"chat": "@channel", "message_id": 42}` |
+| `copy_message` | کپی پیام به چت دیگر بدون برچسب فوروارد | `{"from_chat": "@source", "message_id": 42, "to_chat": "@dest", "caption": "متن جدید"}` |
+| `forward_messages_bulk` | فوروارد گروهی از چند چت | `{"to_chat": "me", "items": [{"from_chat": "@a", "message_ids": [1, 2]}, {"from_chat": "@b", "message_ids": [9]}]}` |
+| `list_drafts` | لیست درفت‌ها | `{"limit": 20, "offset": 0}` |
+| `save_draft` | ذخیره یا تغییر درفت چت | `{"chat": "@username", "text": "پیش‌نویس", "reply_to": 5, "link_preview": true}` |
+| `clear_draft` | پاک کردن درفت یک چت | `{"chat": "@username"}` |
+| `clear_all_drafts` | پاک کردن همه درفت‌ها | `{}` |
+| `list_scheduled_messages` | لیست پیام‌های زمان‌بندی‌شده | `{"chat": "@username", "limit": 20, "offset": 0}` |
+| `delete_scheduled_messages` | حذف پیام‌های زمان‌بندی‌شده | `{"chat": "@username", "message_ids": [10, 11]}` |
+| `send_scheduled_now` | ارسال فوری پیام‌های زمان‌بندی‌شده | `{"chat": "@username", "message_ids": [10]}` |
+| `click_callback_button` | کلیک روی دکمه شیشه‌ای پیام | `{"chat": "@bot", "message_id": 42, "row": 0, "column": 0}` |
+
+### تاپیک‌های انجمن (۴ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `list_forum_topics` | لیست تاپیک‌های سوپرگروه | `{"chat": "@forum_group", "limit": 20, "offset_topic": 0}` |
+| `create_forum_topic` | ساخت تاپیک جدید | `{"chat": "@forum_group", "title": "پروژه‌ها", "icon_color": 7322096}` |
+| `edit_forum_topic` | ویرایش عنوان، آیکون، بستن یا مخفی‌کردن تاپیک | `{"chat": "@forum_group", "topic_id": 11, "title": "عنوان جدید", "closed": false}` |
+| `send_topic_message` | ارسال پیام در تاپیک | `{"chat": "@forum_group", "topic_id": 11, "text": "سلام", "reply_to": 15}` |
+
+### استوری‌ها و نزدیک‌ها (۷ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `list_stories` | لیست استوری‌های مخاطبین | `{"limit": 20, "offset": 0}` |
+| `get_user_stories` | استوری‌های یک کاربر | `{"user": "@username", "limit": 50, "offset": 0}` |
+| `mark_stories_read` | خوانده‌شده کردن استوری‌ها | `{"user": "@username", "max_id": 7}` |
+| `hide_stories` | مخفی‌کردن یا نمایش دوباره استوری کاربر | `{"user": "@username", "hidden": true}` |
+| `download_story` | دانلود رسانه استوری | `{"user": "@username", "story_id": 7, "filename": "story.jpg"}` |
+| `post_story` | انتشار استوری جدید | `{"file_path": "/path/photo.jpg", "caption": "روز خوبی بود", "period": 86400, "privacy": "all"}` |
+| `list_nearby_users` | کاربران نزدیک آنلاین | `{"latitude": 35.7, "longitude": 51.4, "limit": 20, "online_only": true}` |
+
+### مخاطبین (۷ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `list_contacts` | لیست مخاطبین | `{"search": "علی", "limit": 50, "offset": 0}` |
+| `add_contact` | افزودن مخاطب با شناسه یا شماره | `{"phone": "+989120000000", "first_name": "سارا", "last_name": "احمدی"}` |
+| `delete_contact` | حذف مخاطب | `{"user": "@username"}` |
+| `block_contact` | بلاک کردن کاربر | `{"user": "@username"}` |
+| `unblock_contact` | آنبلاک کردن کاربر | `{"user": "@username"}` |
+| `list_blocked_contacts` | لیست بلاک‌شده‌ها | `{"limit": 50, "offset": 0}` |
+| `list_deleted_accounts` | حساب‌های حذف‌شده در گفتگوها | `{"limit": 50, "offset": 0}` |
+
+### رسانه‌های بیشتر (۵ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `send_audio` | ارسال آهنگ با metadata | `{"chat": "@username", "file_path": "/path/song.mp3", "title": "نام آهنگ", "performer": "خواننده", "duration": 180}` |
+| `send_album` | ارسال آلبوم ۲ تا ۱۰ فایلی | `{"chat": "@username", "file_paths": ["/path/a.jpg", "/path/b.jpg"], "caption": "آلبوم", "reply_to": 5}` |
+| `send_gif_file` | ارسال گیف محلی | `{"chat": "@username", "file_path": "/path/fun.gif", "caption": "خنده‌دار"}` |
+| `send_location` | ارسال موقعیت مکانی | `{"chat": "@username", "latitude": 35.7, "longitude": 51.4}` |
+| `send_contact` | ارسال کارت مخاطب | `{"chat": "@username", "phone_number": "+989120000000", "first_name": "سارا", "last_name": "احمدی"}` |
+
+> در `download_media` حالا پارامتر `media_type` هم هست؛ مثلاً `{"chat": "@username", "message_id": 5, "media_type": "voice"}` فقط اگر رسانه ویس باشد دانلود می‌کند.
+
+### حساب و امنیت (۵ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `get_account_info` | اطلاعات کامل حساب فعلی | `{}` |
+| `list_active_sessions` | لیست نشست‌های فعال | `{"limit": 50, "offset": 0}` |
+| `logout_session` | خروج از یک نشست مشخص | `{"session_hash": "123456789"}` |
+| `logout_other_sessions` | خروج از همه نشست‌های دیگر | `{}` |
+| `update_profile` | تغییر نام یا بیوگرافی | `{"first_name": "امیر", "about": "برنامه‌نویس"}` |
+
+### پوشه‌ها و آرشیو (۴ ابزار جدید)
+
+| ابزار | کار | مثال |
+|---|---|---|
+| `list_folders` | لیست پوشه‌های چت | `{"limit": 50, "offset": 0}` |
+| `get_folder_chats` | لیست گفتگوهای یک پوشه | `{"folder_id": 2, "limit": 20, "offset_id": 0}` |
+| `get_folder_messages` | آخرین پیام‌های یک پوشه | `{"folder_id": 2, "limit": 20, "offset": 0}` |
+| `unarchive_chat` | خارج کردن چت از آرشیو | `{"chat": "@username"}` |
+
 ---
 
 ## ساختار پروژه
@@ -407,9 +503,10 @@ telegram-mcp/
 │   ├── logging_utils.py     # لاگ stderr با پاک‌سازی secretها
 │   ├── serializers.py       # تبدیل آبجکت‌های Telethon به JSON تمیز
 │   ├── server.py            # ساخت MCPServer و اجرای stdio/HTTP
-│   ├── services/            # منطق دامنه: chats, messages, media, groups,
-│   │                        # users, saved, stickers, interactions, presence, feed
-│   └── tools/               # ثبت ۵۸ ابزار MCP با پارامترهای مستند
+│   ├── services/            # منطق دامنه: chats, messages, messages_extra, media,
+│   │                        # topics, stories, contacts, groups, users, saved, stickers,
+│   │                        # interactions, presence, feed, folders, account_extra
+│   └── tools/               # ثبت ۱۰۴ ابزار MCP با پارامترهای مستند
 └── tests/                   # تست‌های واحد mock، بدون اتصال واقعی به تلگرام
 ```
 
@@ -436,9 +533,14 @@ pytest
 - `test_services_groups.py`: ساخت گروه/کانال، اعضا، ادمین، ترک، جوین با لینک‌های مختلف و لیست/جستجوی اعضا.
 - `test_services_chats_users.py`: فیلترهای چت، جستجو، اطلاعات کامل، آرشیو/پین/خوانده‌نشده و پروفایل کاربر.
 - `test_services_extras.py`: استیکر، گیف، ایموجی، نظرسنجی، رأی، ری‌اکشن، وضعیت، تایپ و خوراک کانال.
-- `test_tools.py`: ثبت هر ۵۸ ابزار، توضیح فارسی، اسکیمای پارامترها، پوشش `ok/data`، خطاهای فارسی و فراخوانی واقعی از طریق کلاینت in-memory خود MCP.
+- `test_services_messages_extra.py`: پیام‌های سنجاق‌شده، جستجوی سراسری، خوانندگان پیام، لینک پیام، کپی، فوروارد گروهی، درفت‌ها، پیام‌های زمان‌بندی‌شده و کلیک دکمه شیشه‌ای.
+- `test_services_topics_stories.py`: تاپیک‌های انجمن، استوری‌ها (خواندن، سین، مخفی، دانلود، پست)، کاربران نزدیک و اعتبارسنجی.
+- `test_services_contacts_account.py`: مخاطبین، افزودن با شماره، بلاک/آنبلاک، بلاک‌شده‌ها، حساب‌های حذف‌شده، اطلاعات کامل حساب، نشست‌های فعال، خروج از نشست‌ها و تغییر پروفایل.
+- `test_services_folders_media_extra.py`: پوشه‌ها و پیام‌های پوشه، آن‌آرشیو، آهنگ با metadata، آلبوم، گیف محلی، لوکیشن، کارت مخاطب و انتخاب نوع رسانه در دانلود.
+- `test_resilience_config.py`: پارس پروکسی SOCKS5 (URL و فیلدهای جدا)، `TELEGRAM_FLOOD_SLEEP_THRESHOLD`، پاس‌شدن پروکسی به کلاینت و ترجمه `FloodWaitError`/`FloodPremiumWaitError`.
+- `test_tools.py`: ثبت هر ۱۰۴ ابزار، توضیح فارسی، اسکیمای پارامترها، پوشش `ok/data`، خطاهای فارسی و فراخوانی واقعی از طریق کلاینت in-memory خود MCP.
 
-نتیجه اجرای تست‌ها در این نسخه: **۱۱۲ تست، همه پاس**.
+نتیجه اجرای تست‌ها در این نسخه: **۱۳۳ تست، همه پاس**.
 
 ---
 
@@ -466,7 +568,8 @@ pytest
 | `CHAT_NOT_FOUND` | `chat` را با `list_chats` یا `search_chats` پیدا کنید. آیدی کانال‌ها معمولاً با `-100` شروع می‌شود. |
 | `ADMIN_REQUIRED` / `CHAT_WRITE_FORBIDDEN` | حساب شما در آن گروه/کانال دسترسی لازم را ندارد. |
 | `PRIVACY_RESTRICTED` | تنظیمات حریم خصوصی کاربر اجازه افزودن یا ارسال پیام را نمی‌دهد. |
-| `FLOOD_WAIT` | تلگرام موقتاً محدود کرده است؛ تعداد ثانیه در پیام خطا آمده و باید صبر کنید. |
+| `FLOOD_WAIT` | تلگرام موقتاً محدود کرده است؛ تعداد ثانیه در پیام خطا آمده و باید صبر کنید. اگر `TELEGRAM_FLOOD_SLEEP_THRESHOLD` بزرگ‌تر از صفر باشد، Telethon تا سقف آن خودکار صبر می‌کند. |
+| خطای اتصال با پروکسی SOCKS5 | `python-socks[asyncio]` را نصب کنید (`pip install -e .`) و `TELEGRAM_PROXY_URL` یا `TELEGRAM_PROXY_HOST`/`TELEGRAM_PROXY_PORT` را درست بگذارید. رمز پروکسی در لاگ پاک‌سازی می‌شود. |
 | `MESSAGE_NOT_FOUND` | شناسه پیام اشتباه است یا پیام حذف شده است. |
 | `MEDIA_ERROR: فایل پیدا نشد` | مسیر فایل روی همان ماشینی که سرور MCP اجرا می‌شود وجود ندارد. مسیر مطلق بدهید. |
 | `download_media` خطای مسیر می‌دهد | فقط نام فایل بفرستید (مثل `photo.jpg`)، نه مسیر. پوشه مقصد `TELEGRAM_DOWNLOAD_DIR` است. |

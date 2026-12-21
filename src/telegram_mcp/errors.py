@@ -178,6 +178,11 @@ _ERROR_MAP: dict[str, tuple[str, str, str | None]] = {
         "تلگرام موقتاً درخواست‌های زیاد را محدود کرده است.",
         "کمی صبر کنید و دوباره تلاش کنید.",
     ),
+    "FloodPremiumWaitError": (
+        "FLOOD_WAIT",
+        "تلگرام موقتاً درخواست‌های زیاد را محدود کرده است.",
+        "کمی صبر کنید و دوباره تلاش کنید.",
+    ),
     "SlowModeWaitError": (
         "SLOW_MODE_WAIT",
         "حالت آهسته گروه فعال است و باید چند ثانیه صبر کنید.",
@@ -390,7 +395,7 @@ def translate_error(exc: BaseException) -> TelegramMCPError:
     for name in names:
         if name in _ERROR_MAP:
             code, message, hint = _ERROR_MAP[name]
-            if name == "FloodWaitError":
+            if name in {"FloodWaitError", "FloodPremiumWaitError"}:
                 seconds = getattr(exc, "seconds", None)
                 if isinstance(seconds, int):
                     message = f"تلگرام موقتاً درخواست‌های زیاد را محدود کرده است. {seconds} ثانیه صبر کنید."

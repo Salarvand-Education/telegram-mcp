@@ -64,8 +64,9 @@ def register_chat_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         query: QueryArg,
         limit: Annotated[int, Field(ge=1, le=50, description="حداکثر تعداد نتیجه (1 تا 50).")] = 20,
         archived: Annotated[bool | None, Field(description="true فقط آرشیو، false فقط غیرآرشیو، null هر دو.")] = None,
+        offset: Annotated[int, Field(ge=0, description="تعداد نتایج صفحه قبل؛ برای صفحه بعد از next_offset استفاده کنید.")] = 0,
     ) -> dict[str, Any]:
-        return await chats.search_chats(query=query, limit=limit, archived=archived)
+        return await chats.search_chats(query=query, limit=limit, archived=archived, offset=offset)
 
     tools["search_chats"] = search_chats
 
@@ -126,8 +127,9 @@ def register_chat_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
     async def search_users(
         query: QueryArg,
         limit: Annotated[int, Field(ge=1, le=50, description="حداکثر تعداد نتیجه (1 تا 50).")] = 20,
+        offset: Annotated[int, Field(ge=0, description="تعداد نتایج صفحه قبل؛ برای صفحه بعد از next_offset استفاده کنید.")] = 0,
     ) -> dict[str, Any]:
-        return await users.search_users(query=query, limit=limit)
+        return await users.search_users(query=query, limit=limit, offset=offset)
 
     tools["search_users"] = search_users
 

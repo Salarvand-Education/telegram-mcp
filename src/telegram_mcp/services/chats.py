@@ -69,15 +69,25 @@ class ChatsService(BaseService):
             "next_offset_id": page[-1]["top_message_id"] if has_more and page else None,
         }
 
-    async def search_chats(self, *, query: str, limit: int = 20, archived: bool | None = None) -> dict[str, Any]:
+    async def search_chats(
+        self,
+        *,
+        query: str,
+        limit: int = 20,
+        archived: bool | None = None,
+        offset: int = 0,
+    ) -> dict[str, Any]:
         text = (query or "").strip()
         if not text:
             raise ValidationError("عبارت جستجو خالی است.")
         limit = validate_limit(limit, maximum=50)
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         needle = text.casefold()
         client = await self._client()
 
-        found: list[dict[str, Any]] = []
+        matched: list[dict[str, Any]] = []
+        target = offset + limit + 1
         async for dialog in client.iter_dialogs(archived=archived):
             data = serialize_dialog(dialog)
             chat = data.get("chat") or {}
@@ -90,10 +100,18 @@ class ChatsService(BaseService):
                 str(chat.get("last_name") or ""),
             ]
             if any(needle in value.casefold() for value in haystack if value):
-                found.append(data)
-                if len(found) >= limit:
+                matched.append(data)
+                if len(matched) >= target:
                     break
-        return {"query": text, "chats": found, "count": len(found)}
+        has_more = len(matched) > offset + limit
+        found = matched[offset : offset + limit]
+        return {
+            "query": text,
+            "chats": found,
+            "count": len(found),
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
+        }
 
     async def get_chat_info(self, *, chat: str) -> dict[str, Any]:
         client = await self._client()

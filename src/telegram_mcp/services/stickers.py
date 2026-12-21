@@ -59,14 +59,22 @@ def _reply_header(reply_to: int | None) -> Any:
 
 
 class StickersService(BaseService):
-    async def list_sticker_sets(self, *, limit: int = 50) -> dict[str, Any]:
+    async def list_sticker_sets(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         limit = validate_limit(limit, maximum=100)
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         client = await self._client()
         result = await client(functions.messages.GetAllStickersRequest(hash=0))
-        sets = list(getattr(result, "sets", None) or [])[:limit]
+        matched = list(getattr(result, "sets", None) or [])
+        has_more = len(matched) > offset + limit
+        sets = matched[offset : offset + limit]
         return {
             "sticker_sets": [serialize_sticker_set(item) for item in sets],
             "count": len(sets),
+            "total": len(matched),
+            "offset": offset,
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
         }
 
     async def list_stickers(
@@ -110,6 +118,7 @@ class StickersService(BaseService):
             "total": len(documents),
             "offset": offset,
             "has_more": offset + limit < len(documents),
+            "next_offset": offset + limit if offset + limit < len(documents) else None,
         }
 
     async def _send_document(
@@ -166,18 +175,29 @@ class StickersService(BaseService):
             silent=silent,
         )
 
-    async def list_saved_gifs(self, *, limit: int = 50) -> dict[str, Any]:
+    async def list_saved_gifs(self, *, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         limit = validate_limit(limit, maximum=100)
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         client = await self._client()
         result = await client(functions.messages.GetSavedGifsRequest(hash=0))
-        gifs = list(getattr(result, "gifs", None) or [])[:limit]
+        matched = list(getattr(result, "gifs", None) or [])
+        has_more = len(matched) > offset + limit
+        gifs = matched[offset : offset + limit]
         items = []
         for document in gifs:
             serialized = serialize_document(document)
             if serialized is not None:
                 serialized["kind"] = "gif"
                 items.append(serialized)
-        return {"gifs": items, "count": len(items)}
+        return {
+            "gifs": items,
+            "count": len(items),
+            "total": len(matched),
+            "offset": offset,
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
+        }
 
     async def send_gif(
         self,
@@ -208,11 +228,15 @@ class StickersService(BaseService):
             silent=silent,
         )
 
-    async def list_available_reactions(self, *, limit: int = 100) -> dict[str, Any]:
+    async def list_available_reactions(self, *, limit: int = 100, offset: int = 0) -> dict[str, Any]:
         limit = validate_limit(limit, maximum=200)
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise ValidationError("مقدار offset باید عدد صحیح نامنفی باشد.")
         client = await self._client()
         result = await client(functions.messages.GetAvailableReactionsRequest(hash=0))
-        reactions = list(getattr(result, "reactions", None) or [])[:limit]
+        matched = list(getattr(result, "reactions", None) or [])
+        has_more = len(matched) > offset + limit
+        reactions = matched[offset : offset + limit]
         return {
             "reactions": [
                 {
@@ -224,6 +248,10 @@ class StickersService(BaseService):
                 for item in reactions
             ],
             "count": len(reactions),
+            "total": len(matched),
+            "offset": offset,
+            "has_more": has_more,
+            "next_offset": offset + limit if has_more else None,
         }
 
     async def list_emojis(self, *, category: str | None = None) -> dict[str, Any]:

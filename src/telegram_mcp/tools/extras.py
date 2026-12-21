@@ -37,8 +37,11 @@ def register_extra_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         "list_sticker_sets",
         "لیست استیکرست‌های نصب‌شده روی حساب تلگرام را برمی‌گرداند: شناسه، عنوان، short_name و تعداد استیکرها.",
     )
-    async def list_sticker_sets(limit: LimitArg = 50) -> dict[str, Any]:
-        return await stickers.list_sticker_sets(limit=limit)
+    async def list_sticker_sets(
+        limit: LimitArg = 50,
+        offset: Annotated[int, Field(ge=0, description="تعداد استیکرست‌های صفحه قبل؛ برای صفحه بعد از next_offset استفاده کنید.")] = 0,
+    ) -> dict[str, Any]:
+        return await stickers.list_sticker_sets(limit=limit, offset=offset)
 
     tools["list_sticker_sets"] = list_sticker_sets
 
@@ -90,8 +93,11 @@ def register_extra_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         "list_saved_gifs",
         "گیف‌های ذخیره‌شده (Saved GIFs) حساب تلگرام را برمی‌گرداند: شناسه، access_hash، file_reference، حجم و ابعاد.",
     )
-    async def list_saved_gifs(limit: LimitArg = 50) -> dict[str, Any]:
-        return await stickers.list_saved_gifs(limit=limit)
+    async def list_saved_gifs(
+        limit: LimitArg = 50,
+        offset: Annotated[int, Field(ge=0, description="تعداد گیف‌های صفحه قبل؛ برای صفحه بعد از next_offset استفاده کنید.")] = 0,
+    ) -> dict[str, Any]:
+        return await stickers.list_saved_gifs(limit=limit, offset=offset)
 
     tools["list_saved_gifs"] = list_saved_gifs
 
@@ -169,8 +175,11 @@ def register_extra_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         "list_available_reactions",
         "لیست ری‌اکشن‌های ایموجی مجاز تلگرام (ReactionEmoji) را با عنوان، فعال بودن و ویژه‌بودن پریمیوم برمی‌گرداند.",
     )
-    async def list_available_reactions(limit: Limit200Arg = 100) -> dict[str, Any]:
-        return await stickers.list_available_reactions(limit=limit)
+    async def list_available_reactions(
+        limit: Limit200Arg = 100,
+        offset: Annotated[int, Field(ge=0, description="تعداد ری‌اکشن‌های صفحه قبل؛ برای صفحه بعد از next_offset استفاده کنید.")] = 0,
+    ) -> dict[str, Any]:
+        return await stickers.list_available_reactions(limit=limit, offset=offset)
 
     tools["list_available_reactions"] = list_available_reactions
 

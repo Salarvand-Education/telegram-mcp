@@ -378,8 +378,8 @@ def register_message_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
         "download_media",
         (
             "فایل، عکس، ویس یا ویدیوی یک پیام را در پوشه دانلود سرور (TELEGRAM_DOWNLOAD_DIR) ذخیره می‌کند "
-            "و مسیر، نام و حجم فایل را برمی‌گرداند. filename فقط نام فایل است، نه مسیر؛ "
-            "برای جلوگیری از نوشتن خارج از پوشه دانلود، نام‌های دارای مسیر پذیرفته نمی‌شوند."
+            "و مسیر، نام، حجم و نوع رسانه را برمی‌گرداند. با media_type می‌توان تضمین کرد که رسانه از نوع دلخواه باشد. "
+            "filename فقط نام فایل است، نه مسیر؛ برای جلوگیری از نوشتن خارج از پوشه دانلود، نام‌های دارای مسیر پذیرفته نمی‌شوند."
         ),
     )
     async def download_media(
@@ -389,8 +389,14 @@ def register_message_tools(server: MCPServer, manager: Any) -> dict[str, Any]:
             str | None,
             Field(description="نام فایل مقصد داخل پوشه دانلود (اختیاری)؛ نمونه: photo.jpg"),
         ] = None,
+        media_type: Annotated[
+            Literal["all", "photo", "video", "video_note", "voice", "audio", "gif", "sticker", "document"],
+            Field(description="نوع رسانه مورد انتظار؛ all یعنی هر نوعی مجاز است. اگر پیام این نوع نباشد خطا برمی‌گردد."),
+        ] = "all",
     ) -> dict[str, Any]:
-        return await media.download_media(chat=chat, message_id=message_id, filename=filename)
+        return await media.download_media(
+            chat=chat, message_id=message_id, filename=filename, media_type=media_type
+        )
 
     tools["download_media"] = download_media
 

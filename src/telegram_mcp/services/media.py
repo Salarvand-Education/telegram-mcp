@@ -3,14 +3,45 @@
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 from typing import Any
 
+from telethon import functions, types
+
 from ..errors import MediaError, MessageNotFoundError, ValidationError
-from ..serializers import serialize_message
+from ..serializers import serialize_media, serialize_message
 from .base import BaseService
-from .common import parse_schedule, validate_message_ids
+from .common import (
+    parse_schedule,
+    resolve_entity,
+    resolve_input_peer,
+    serialize_raw_send,
+    validate_message_ids,
+)
 from .messages import _parse_mode
+
+DOWNLOAD_MEDIA_TYPES = {
+    "all",
+    "photo",
+    "video",
+    "video_note",
+    "voice",
+    "audio",
+    "gif",
+    "sticker",
+    "document",
+}
+
+
+def _actual_media_type(media_data: dict[str, Any] | None) -> str | None:
+    if not media_data:
+        return None
+    if media_data.get("type") == "photo":
+        return "photo"
+    if media_data.get("type") == "document":
+        return str(media_data.get("kind") or "document")
+    return str(media_data.get("type") or "other")
 
 
 class MediaService(BaseService):
@@ -39,6 +70,7 @@ class MediaService(BaseService):
         voice_note: bool = False,
         video_note: bool = False,
         supports_streaming: bool = False,
+        attributes: list[Any] | None = None,
     ) -> dict[str, Any]:
         path = self._validate_file(file_path)
         if caption is not None and len(caption) > 1024:
@@ -63,6 +95,8 @@ class MediaService(BaseService):
             kwargs["video_note"] = True
         if supports_streaming:
             kwargs["supports_streaming"] = True
+        if attributes is not None:
+            kwargs["attributes"] = attributes
 
         client = await self._client()
         message = await client.send_file(chat, str(path), **kwargs)
@@ -171,8 +205,232 @@ class MediaService(BaseService):
         result["video_note"] = bool(video_note)
         return result
 
+    async def send_audio(
+        self,
+        *,
+        chat: str,
+        file_path: str,
+        caption: str | None = None,
+        title: str | None = None,
+        performer: str | None = None,
+        duration: int | None = None,
+        reply_to: int | None = None,
+        parse_mode: str | None = None,
+        schedule_date: str | None = None,
+        silent: bool = False,
+    ) -> dict[str, Any]:
+        if duration is not None:
+            if isinstance(duration, bool) or not isinstance(duration, int) or duration < 0:
+                raise ValidationError("مدت آهنگ (duration) باید عدد صحیح نامنفی بر حسب ثانیه باشد.")
+        if title is not None and len(title) > 128:
+            raise ValidationError("عنوان آهنگ بیشتر از 128 کاراکتر است.")
+        if performer is not None and len(performer) > 128:
+            raise ValidationError("نام خواننده بیشتر از 128 کاراکتر است.")
+        attributes = [
+            types.DocumentAttributeAudio(
+                duration=int(duration or 0),
+                title=title or None,
+                performer=performer or None,
+            )
+        ]
+        result = await self._send_media(
+            chat=chat,
+            file_path=file_path,
+            caption=caption,
+            reply_to=reply_to,
+            parse_mode=parse_mode,
+            schedule_date=schedule_date,
+            silent=silent,
+            force_document=False,
+            supports_streaming=True,
+            attributes=attributes,
+        )
+        result["audio"] = {"title": title, "performer": performer, "duration": duration}
+        return result
+
+    async def send_album(
+        self,
+        *,
+        chat: str,
+        file_paths: list[str],
+        caption: str | None = None,
+        captions: list[str | None] | None = None,
+        reply_to: int | None = None,
+        parse_mode: str | None = None,
+        schedule_date: str | None = None,
+        silent: bool = False,
+    ) -> dict[str, Any]:
+        if not isinstance(file_paths, list) or not 2 <= len(file_paths) <= 10:
+            raise ValidationError("آلبوم باید بین 2 تا 10 فایل داشته باشد.")
+        paths = [self._validate_file(item) for item in file_paths]
+        if captions is not None:
+            if not isinstance(captions, list) or len(captions) != len(paths):
+                raise ValidationError("تعداد کپشن‌های آلبوم باید با تعداد فایل‌ها برابر باشد.")
+            caption_values: list[str | None] = []
+            for item in captions:
+                if item is not None and len(item) > 1024:
+                    raise ValidationError("کپشن رسانه بیشتر از 1024 کاراکتر است.")
+                caption_values.append(item)
+            caption_arg: Any = caption_values
+        elif caption is not None:
+            if len(caption) > 1024:
+                raise ValidationError("کپشن رسانه بیشتر از 1024 کاراکتر است.")
+            caption_arg = [caption] + [None] * (len(paths) - 1)
+        else:
+            caption_arg = None
+        if reply_to is not None:
+            reply_to = validate_message_ids(reply_to)[0]
+        schedule = parse_schedule(schedule_date)
+        kwargs: dict[str, Any] = {
+            "caption": caption_arg,
+            "parse_mode": _parse_mode(parse_mode),
+            "silent": bool(silent),
+        }
+        if reply_to is not None:
+            kwargs["reply_to"] = reply_to
+        if schedule is not None:
+            kwargs["schedule"] = schedule
+        client = await self._client()
+        result = await client.send_file(chat, [str(path) for path in paths], **kwargs)
+        messages = list(result) if isinstance(result, (list, tuple)) else ([result] if result is not None else [])
+        return {
+            "messages": [serialize_message(message) for message in messages],
+            "count": len(messages),
+            "file_names": [path.name for path in paths],
+            "scheduled": schedule is not None,
+        }
+
+    async def send_gif_file(
+        self,
+        *,
+        chat: str,
+        file_path: str,
+        caption: str | None = None,
+        reply_to: int | None = None,
+        parse_mode: str | None = None,
+        schedule_date: str | None = None,
+        silent: bool = False,
+    ) -> dict[str, Any]:
+        result = await self._send_media(
+            chat=chat,
+            file_path=file_path,
+            caption=caption,
+            reply_to=reply_to,
+            parse_mode=parse_mode,
+            schedule_date=schedule_date,
+            silent=silent,
+            force_document=False,
+            attributes=[types.DocumentAttributeAnimated()],
+        )
+        result["gif"] = True
+        return result
+
+    async def _send_raw_media(
+        self,
+        *,
+        chat: str,
+        media: Any,
+        reply_to: int | None,
+        schedule_date: str | None,
+        silent: bool,
+    ) -> dict[str, Any]:
+        if reply_to is not None:
+            reply_to = validate_message_ids(reply_to)[0]
+        schedule = parse_schedule(schedule_date)
+        client = await self._client()
+        entity = await resolve_entity(client, chat)
+        peer = await resolve_input_peer(client, chat)
+        request = functions.messages.SendMediaRequest(
+            peer=peer,
+            media=media,
+            message="",
+            reply_to=types.InputReplyToMessage(reply_to_msg_id=reply_to) if reply_to is not None else None,
+            random_id=secrets.randbits(63),
+            silent=bool(silent) or None,
+            schedule_date=schedule,
+        )
+        result = await client(request)
+        message = await serialize_raw_send(
+            client, result, entity, chat_ref=chat, scheduled=schedule is not None
+        )
+        return {"scheduled": schedule is not None, "message": message}
+
+    async def send_location(
+        self,
+        *,
+        chat: str,
+        latitude: float,
+        longitude: float,
+        reply_to: int | None = None,
+        schedule_date: str | None = None,
+        silent: bool = False,
+    ) -> dict[str, Any]:
+        for name, value, low, high in (
+            ("latitude", latitude, -90, 90),
+            ("longitude", longitude, -180, 180),
+        ):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= float(value) <= high:
+                raise ValidationError(
+                    f"مقدار {name} باید عددی بین {low} تا {high} باشد."
+                )
+        media = types.InputMediaGeoPoint(
+            geo_point=types.InputGeoPoint(lat=float(latitude), long=float(longitude))
+        )
+        result = await self._send_raw_media(
+            chat=chat,
+            media=media,
+            reply_to=reply_to,
+            schedule_date=schedule_date,
+            silent=silent,
+        )
+        result["location"] = {"latitude": float(latitude), "longitude": float(longitude)}
+        return result
+
+    async def send_contact(
+        self,
+        *,
+        chat: str,
+        phone_number: str,
+        first_name: str,
+        last_name: str = "",
+        reply_to: int | None = None,
+        schedule_date: str | None = None,
+        silent: bool = False,
+    ) -> dict[str, Any]:
+        from ..client import normalize_phone
+
+        phone = normalize_phone(phone_number)
+        if not isinstance(first_name, str) or not first_name.strip():
+            raise ValidationError("نام مخاطب نمی‌تواند خالی باشد.")
+        if len(first_name) > 64 or len(last_name or "") > 64:
+            raise ValidationError("نام یا نام خانوادگی مخاطب بیشتر از 64 کاراکتر است.")
+        media = types.InputMediaContact(
+            phone_number=phone,
+            first_name=first_name.strip(),
+            last_name=(last_name or "").strip(),
+            vcard="",
+        )
+        result = await self._send_raw_media(
+            chat=chat,
+            media=media,
+            reply_to=reply_to,
+            schedule_date=schedule_date,
+            silent=silent,
+        )
+        result["contact"] = {
+            "phone_number": phone,
+            "first_name": first_name.strip(),
+            "last_name": (last_name or "").strip(),
+        }
+        return result
+
     async def download_media(
-        self, *, chat: str, message_id: int, filename: str | None = None
+        self,
+        *,
+        chat: str,
+        message_id: int,
+        filename: str | None = None,
+        media_type: str = "all",
     ) -> dict[str, Any]:
         ids = validate_message_ids(message_id)
         client = await self._client()
@@ -184,6 +442,17 @@ class MediaService(BaseService):
         media = getattr(message, "media", None)
         if media is None or type(media).__name__ == "MessageMediaEmpty":
             raise MediaError("این پیام فایل یا رسانه ندارد.")
+        if media_type not in DOWNLOAD_MEDIA_TYPES:
+            raise ValidationError(
+                "نوع رسانه درخواستی نامعتبر است.",
+                hint="مقادیر مجاز: " + "، ".join(sorted(DOWNLOAD_MEDIA_TYPES)),
+            )
+        actual_type = _actual_media_type(serialize_media(media))
+        if media_type != "all" and media_type != actual_type:
+            raise MediaError(
+                f"نوع رسانه این پیام {actual_type or 'نامشخص'} است، نه {media_type}.",
+                hint="برای دانلود بدون بررسی نوع، media_type را all بگذارید.",
+            )
 
         download_dir = Path(self._manager.settings.download_dir).expanduser().resolve()
         download_dir.mkdir(parents=True, exist_ok=True)
@@ -220,4 +489,5 @@ class MediaService(BaseService):
             "path": str(saved),
             "filename": saved.name,
             "size": saved.stat().st_size,
+            "media_type": actual_type,
         }

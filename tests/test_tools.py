@@ -12,56 +12,99 @@ from tests.fakes import FakeClient, FakeManager, FakeMessage
 PERSIAN_RE = re.compile(r"[\u0600-\u06FF]")
 
 EXPECTED_TOOLS = {
+    "add_contact",
     "add_members",
     "archive_chat",
+    "block_contact",
     "bookmark_messages",
+    "clear_all_drafts",
+    "clear_draft",
+    "click_callback_button",
+    "copy_message",
     "create_channel",
+    "create_forum_topic",
     "create_group",
     "create_poll",
+    "delete_contact",
     "delete_messages",
+    "delete_scheduled_messages",
     "demote_member",
     "download_media",
+    "download_story",
+    "edit_forum_topic",
     "edit_message",
     "forward_messages",
+    "forward_messages_bulk",
+    "get_account_info",
     "get_channel_feed",
     "get_chat_info",
+    "get_folder_chats",
+    "get_folder_messages",
     "get_me",
     "get_message",
     "get_message_buttons",
+    "get_message_link",
+    "get_message_read_participants",
     "get_outbox_read_date",
+    "get_pinned_messages",
     "get_reactions",
     "get_saved_messages",
     "get_user_info",
+    "get_user_stories",
+    "hide_stories",
     "join_chat",
     "leave_chat",
+    "list_active_sessions",
     "list_available_reactions",
+    "list_blocked_contacts",
     "list_chats",
+    "list_contacts",
+    "list_deleted_accounts",
+    "list_drafts",
     "list_emojis",
+    "list_folders",
+    "list_forum_topics",
     "list_members",
     "list_messages",
+    "list_nearby_users",
     "list_saved_gifs",
+    "list_scheduled_messages",
     "list_sticker_sets",
     "list_stickers",
+    "list_stories",
+    "logout_other_sessions",
+    "logout_session",
     "mark_channel_read",
     "mark_chat_unread",
     "mark_read",
+    "mark_stories_read",
     "pin_chat",
     "pin_message",
+    "post_story",
     "promote_member",
     "react_to_message",
     "remove_member",
     "reply_to_message",
+    "save_draft",
     "search_chats",
+    "search_global_messages",
     "search_members",
     "search_users",
+    "send_album",
+    "send_audio",
     "send_buttons",
+    "send_contact",
     "send_emojis",
     "send_file",
     "send_gif",
+    "send_gif_file",
+    "send_location",
     "send_message",
     "send_photo",
+    "send_scheduled_now",
     "send_sticker",
     "send_to_saved",
+    "send_topic_message",
     "send_typing",
     "send_video",
     "send_voice",
@@ -69,6 +112,9 @@ EXPECTED_TOOLS = {
     "telegram_login",
     "telegram_logout",
     "telegram_status",
+    "unarchive_chat",
+    "unblock_contact",
+    "update_profile",
     "vote_poll",
 }
 
@@ -88,10 +134,10 @@ def parse(text: str) -> dict:
 async def test_all_tools_registered_with_persian_descriptions(server_and_tools) -> None:
     server, tools = server_and_tools
     assert set(tools) == EXPECTED_TOOLS
-    assert len(tools) == 58
+    assert len(tools) == 104
 
     listed = await server.list_tools()
-    assert len(listed) == 58
+    assert len(listed) == 104
     names = {tool.name for tool in listed}
     assert names == EXPECTED_TOOLS
 
@@ -207,7 +253,7 @@ async def test_mcp_protocol_call_tool_in_memory() -> None:
 
     async with Client(server) as mcp_client:
         listed = await mcp_client.list_tools()
-        assert len(listed.tools) == 58
+        assert len(listed.tools) == 104
 
         result = await mcp_client.call_tool("telegram_status", {})
         assert result.is_error is False
