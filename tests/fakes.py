@@ -18,7 +18,8 @@ from telegram_mcp.services.rate_limit import SendRateLimiter
 
 
 def now_utc() -> datetime:
-    return datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+    # Relative to the real clock: "muted" is computed against it, so a fixed date expires.
+    return datetime.now(timezone.utc).replace(microsecond=0)
 
 
 def make_user(
