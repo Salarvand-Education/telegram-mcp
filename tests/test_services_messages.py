@@ -111,7 +111,7 @@ async def test_get_outbox_read_date(fake_client, fake_manager) -> None:
     result = await service.get_outbox_read_date(chat="ali", message_id=12)
     assert result["is_read"] is True
     assert result["message_id"] == 12
-    assert result["read_date"].startswith("2026-12-20T12:00:00")
+    assert result["read_date"].startswith(now_utc().date().isoformat())
     request = fake_client.requests[-1]
     assert isinstance(request, functions.messages.GetOutboxReadDateRequest)
     assert request.msg_id == 12
